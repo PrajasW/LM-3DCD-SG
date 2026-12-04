@@ -33,3 +33,35 @@ pose:                          # Step 3
   icp_distances: [0.3, 0.1, 0.05]
   icp_iterations: 50
   min_fitness: 0.3
+
+moved:                         # Step 4 (chosen on 40 train rooms, configs/tune_moved.yaml; scripts/tune_moved.py)
+  static_eps: 0.10             # recovered static match: centroid residual under the pose <= static_eps + 2*radius_beta*r
+  min_displacement: 0.10       # an object moved if its points travel at least this far on average (m)
+  min_group_size: 2
+  max_tilt_deg: 15             # objects are moved upright: the motion may not tip the floor normal by more
+  icp_voxel: 0.03
+  icp_distances: [0.15, 0.05]
+  icp_iterations: 30
+  min_fitness: 0.6             # ICP inlier share at the last distance (better of the two directions)
+  static_overlap: 0.5          # unmoved: this share of the points already overlaps in place (no ICP)
+  min_overlap_gain: 0.3        # moved: the motion must raise the overlap by this much over staying in place
+  verify_static: true          # re-check static matches on their points (objects shifted or turned in place)
+  yaw_samples: 8               # single objects: initial headings tried about the floor normal
+  fitness_weight: 2.0          # single-object assignment cost: descriptor + w_fit (1 - fitness) + w_dist * distance
+  distance_weight: 0.1         # per metre; only breaks ties between identical objects
+
+segmentation:                  # predicted instances (run_ours.py --seg pred): lifelong/segment.py
+  # Chosen 2026-12-03 on train rooms only (tune_moved: 40 rooms, 78 pairs), before any validation run, by the rule
+  # "highest succ@20cm/20deg, then AP@50, then the cheaper input": results/tune_seg/grid_utonia_d2.csv.
+  # Best: 2 cm face sampling + feat 0.90 / 5 cm -> 88.5% (69/78); vertices only best 85.9% (grid_utonia.csv);
+  # GT segmentation on the same pairs 88.5% (results/tune_seg/gt).
+  pred_dir: data/pred_seg/utonia_d2   # cached Utonia outputs, one npz per scan (scripts/predict_utonia.py)
+  spacing: 0.02                # predict_utonia.py --spacing: mesh faces sampled every ~2 cm besides the vertices
+  grouping:
+    feat_thresh: 0.9           # merge neighbouring same-class regions while their mean features have cosine >= this
+    adjacency_radius: 0.05     # superpoints are neighbours when their vertices come this close (m)
+    min_points: 50             # smaller regions join their most similar neighbour or are dropped
+    small_merge_thresh: 0.5    # cosine needed for that join
+    floor_tolerance: 0.15      # floor superpoints this far above/below the floor level are not floor (m)
+    ceiling_band: 0.3          # ScanNet-20 has no ceiling: flat superpoints within this of the room top (m); 0 = off
+    ceiling_min_height: 1.8    # ... and at least this high above the floor (m)

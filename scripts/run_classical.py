@@ -100,12 +100,19 @@ def main():
     for pair in tqdm(pairs, desc="classical"):
         ref, new = load_pair_scans(pair, cfg["data"]["root"])
         for m in args.methods:
+            # same calls in the same order as before; only stage timers added. time_online_s assumes the map
+            # cloud's FPFH features were computed once and cached (the same courtesy our online time gets).
             t = time.perf_counter()
             src, fs = preprocess(new.points, args.voxel)
+            t1 = time.perf_counter()
             dst, fd = preprocess(ref.points, args.voxel)
+            t2 = time.perf_counter()
             T = METHODS[m](src, dst, fs, fd, args.voxel)
+            t3 = time.perf_counter()
             T = icp(src, dst, T, args.voxel)
-            writers[m].write(pair, T, True, time.perf_counter() - t)
+            t4 = time.perf_counter()
+            writers[m].write(pair, T, True, t4 - t, time_pair_s=t4 - t, time_online_s=(t4 - t) - (t2 - t1),
+                             prep_new_s=t1 - t, prep_map_s=t2 - t1, match_s=t3 - t2, icp_s=t4 - t3)
     for w in writers.values():
         w.close()
 

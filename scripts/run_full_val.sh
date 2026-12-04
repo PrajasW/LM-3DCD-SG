@@ -44,6 +44,10 @@ step sgpgm            "$SGBASE" baselines/adapters/run_sgpgm.py --data-root base
                         --pairs $PAIRS --out $OUT/sgpgm.jsonl
 step eval             "$MRPROJ" scripts/evaluate.py --config $CFG --results $OUT
 
+# Step 4 (objects that moved), its ablations and the nearest-centroid baseline.
+step moved            "$MRPROJ" scripts/run_moved.py --config $CFG --out-dir $OUT
+step eval_moved       "$MRPROJ" scripts/evaluate_moved.py --config $CFG --results $OUT
+
 # Pre-aligned rescans: the learned baselines' own setting (upper bound / adapter sanity check).
 step ours_aligned       "$MRPROJ" scripts/run_ours.py --config $CFG --pairs $PAIRS_AL --out-dir $OUT --tag _aligned
 step classical_aligned  "$MRPROJ" scripts/run_classical.py --config $CFG --pairs $PAIRS_AL --out-dir $OUT --tag _aligned

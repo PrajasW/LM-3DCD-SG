@@ -1,0 +1,22 @@
+[2026-12-03 21:37:35] note: shared node; another user's process uses ~1 CPU core (as in the Utonia run); load 2.00 3.92 5.71
+[2026-12-03 21:37:36] config: encoders=sonata concerto NVIDIA GeForce RTX 2080 Ti; load 2.00 3.92 5.71
+[2026-12-03 21:37:36] start drift_utonia (gnode067)
+[2026-12-03 21:38:35] ok drift_utonia (59 s)
+[drift] Utonia stage time on 20 val scans: now 9.14 s vs cached 9.18 s (ratio 0.995)
+[2026-12-03 21:38:36] start predict_sonata (gnode067)
+[2026-12-03 21:44:35] ok predict_sonata (359 s)
+[2026-12-03 21:44:35] start seg_eval_sonata (gnode067)
+[2026-12-03 21:52:55] ok seg_eval_sonata (500 s)
+[2026-12-03 21:52:55] start ours_pred_sonata (gnode067)
+[2026-12-03 22:00:39] ok ours_pred_sonata (464 s)
+[2026-12-03 22:00:39] start predict_concerto (gnode067)
+[2026-12-03 22:07:07] ok predict_concerto (388 s)
+[2026-12-03 22:07:07] start seg_eval_concerto (gnode067)
+[2026-12-03 22:15:10] ok seg_eval_concerto (483 s)
+[2026-12-03 22:15:10] start ours_pred_concerto (gnode067)
+[2026-12-03 22:23:26] ok ours_pred_concerto (496 s)
+[2026-12-03 22:23:26] start evaluate_encoders (gnode067)
+[2026-12-03 22:25:48] ok evaluate_encoders (142 s)
+[2026-12-03 22:25:48] start paired_encoders (gnode067)
+[2026-12-03 22:25:50] ok paired_encoders (2 s)
+[2026-12-03 22:25:50] done val

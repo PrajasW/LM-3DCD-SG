@@ -1,0 +1,11 @@
+# Ours + Utonia (Zhang et al., ICML 2026): the segmentation block already in default.yaml (results/full_val_pred,
+# run by scripts/run_pred_seg.sh). Kept here, next to sonata.yaml and concerto.yaml, so the three encoders are set
+# up the same way. Chosen 2026-12-03 on the 78 train pairs: results/tune_seg/grid_utonia_d2.csv.
+base: ../full_val.yaml
+segmentation:
+  encoder: utonia
+  pred_dir: data/pred_seg/utonia_d2
+  spacing: 0.02
+  grouping:
+    feat_thresh: 0.9
+    adjacency_radius: 0.05

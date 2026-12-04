@@ -15,12 +15,14 @@ class RelocResult:
     T: np.ndarray                       # new-visit frame -> map frame (identity if not successful)
     T_centroid: np.ndarray              # before ICP (identity if not available)
     static_pairs: list                  # [(map_id, new_id)] in the largest consistent group
-    moved_groups: list                  # further consistent groups [[(map_id, new_id), ...]] (used in Phase 2)
+    moved_groups: list                  # further consistent groups [[(map_id, new_id), ...]] (Step 4 re-tests them)
     n_candidates: int
     fitness: float = float("nan")
     rmse: float = float("nan")
     reason: str = ""
     timings: dict = field(default_factory=dict)
+    candidates: list = field(default_factory=list)   # Step-1 candidates (Step 4 regroups the unused ones)
+    A: np.ndarray = None                              # Step-2 compatibility matrix over `candidates`
 
 
 def relocalize(map_graph, new_graph, cfg, refine=True):
@@ -34,7 +36,7 @@ def relocalize(map_graph, new_graph, cfg, refine=True):
     static = as_pairs(groups[0]) if groups else []
     moved = [as_pairs(g) for g in groups[1:]]
 
-    res = RelocResult(False, np.eye(4), np.eye(4), static, moved, len(cands))
+    res = RelocResult(False, np.eye(4), np.eye(4), static, moved, len(cands), candidates=cands, A=A)
     T0, reason = centroid_pose(map_graph, new_graph, static, cfg["pose"])
     if T0 is None:
         res.reason = reason

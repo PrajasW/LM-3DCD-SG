@@ -155,3 +155,52 @@ def test_relocalize_rejects_collinear_static_set():
     new = Scan("b", apply(random_se3(rng), pts), np.zeros_like(pts, dtype=np.uint8), ids, labels)
     res = relocalize(build_graph(ref), build_graph(new), CFG)
     assert not res.success and res.reason == "degenerate"
+
+
+# ------------------------------------------------------------------------------------------------- Step 4
+
+def moved_visits(seed=0):
+    """Boxes 16+17 carried together, the cabinet moved alone and turned by 90 degrees, everything else static."""
+    rng = np.random.default_rng(seed)
+    pts, ids, labels = synthetic_room(rng, ROOM)
+    ref = Scan("ref", pts, np.zeros_like(pts, dtype=np.uint8), ids, labels)
+    room2 = []
+    for oid, label, c, s in ROOM:
+        c, s = np.array(c, float), np.array(s, float)
+        if oid in (16, 17):
+            c = c + np.array([-2.0, -1.0, 0])
+        if oid == 15:
+            c, s = np.array([3.0, 2.5, 0]), s[[1, 0, 2]]
+        room2.append((oid, label, c, s))
+    pts2, ids2, labels2 = synthetic_room(rng, room2)
+    T_rand = random_se3(rng, 2.0)
+    new = Scan("new", apply(T_rand, pts2), np.zeros_like(pts2, dtype=np.uint8), ids2, labels2)
+    return ref, new, T_rand
+
+
+def test_step4_group_and_single_move():
+    from lifelong.moved import detect_moved
+    ref, new, T_rand = moved_visits()
+    g1, g2 = build_graph(ref), build_graph(new)
+    res = relocalize(g1, g2, CFG)
+    assert res.success
+    ch = detect_moved(g1, g2, res, CFG)
+    moved = {(m.map_id, m.new_id): m for m in ch.moved}
+    assert set(moved) == {(15, 15), (16, 16), (17, 17)}
+    assert moved[(16, 16)].group == moved[(17, 17)].group >= 0     # carried together
+    assert moved[(15, 15)].group == -1                              # moved alone
+    # the group's motion is the 2D shift (-2, -1) in the map frame
+    shift = np.array([-2.0, -1.0, 0])
+    p = g1.objects[16].points
+    assert np.abs(apply(moved[(16, 16)].M, p) - (p + shift)).max() < 0.05
+    assert moved[(16, 16)].displacement == pytest.approx(np.linalg.norm(shift), abs=0.03)
+    assert set(ch.static_pairs) == {(i, i) for i in (10, 11, 12, 13, 14, 18, 19)}
+    assert ch.unmatched_map == [] and ch.unmatched_new == []
+
+
+def test_step4_nothing_moved():
+    from lifelong.moved import detect_moved
+    ref, new, _ = make_visits(move_group=False)
+    g1, g2 = build_graph(ref), build_graph(new)
+    ch = detect_moved(g1, g2, relocalize(g1, g2, CFG), CFG)
+    assert ch.moved == [] and len(ch.static_pairs) == len(g1.objects)

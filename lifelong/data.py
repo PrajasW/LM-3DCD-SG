@@ -18,6 +18,8 @@ class Scan:
     object_ids: np.ndarray      # (N,) instance id per vertex, 0 = unlabelled
     labels: dict                # instance id -> class label (str)
     relationships: list = field(default_factory=list)  # 3DSSG [(subj, obj, rel_name)]
+    gt_object_ids: np.ndarray = None  # ground truth kept for evaluation when object_ids are predicted
+    gt_labels: dict = None
 
 
 def _T_from_list(values):

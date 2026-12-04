@@ -1,0 +1,14 @@
+# Ours + Sonata (Wu et al., CVPR 2025; scripts/setup_encoders.sh, scripts/encoders.py).
+# Chosen 2026-12-03 on train rooms only (tune_moved: 40 rooms, 78 pairs), before any validation run, by the same rule
+# as for Utonia ("highest succ@20cm/20deg, then AP@50, then the cheaper input"):
+#   results/tune_seg/grid_sonata_d2.csv: 2 cm face sampling + feat 0.90 / 3 cm -> 88.5% (69/78), AP@50 2.4
+#   results/tune_seg/grid_sonata.csv:    vertices only, best feat 0.95 / 3 cm -> 87.2%
+# Other grouping parameters as in default.yaml (not tuned, same for every encoder).
+base: ../full_val.yaml
+segmentation:
+  encoder: sonata
+  pred_dir: data/pred_seg/sonata_d2
+  spacing: 0.02
+  grouping:
+    feat_thresh: 0.9
+    adjacency_radius: 0.03

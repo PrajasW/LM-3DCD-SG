@@ -1,0 +1,443 @@
+% Final report. Compile with final_references.bib and the figures/ folder.
+\documentclass[11pt, a4paper]{article}
+\usepackage[a4paper, margin=2.0cm]{geometry}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{hyperref}
+\usepackage[T1]{fontenc}
+\usepackage{mathpazo}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,array}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{positioning,calc,arrows.meta,decorations.pathreplacing}
+\usepackage[capitalise,nameinlink]{cleveref}
+\usepackage{microtype}
+\setlength{\emergencystretch}{1.5em}
+\setlength{\textfloatsep}{10pt plus 2pt minus 3pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\captionsetup{skip=4pt}
+
+\definecolor{darkblue}{RGB}{0, 32, 96}
+\definecolor{ours}{HTML}{2a78d6}
+\definecolor{inkmuted}{HTML}{52514e}
+\titleformat{\section}{\normalfont\Large\bfseries\color{darkblue}}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries\color{darkblue}}{\thesubsection}{1em}{}
+\titlespacing*{\section}{0pt}{1.6ex plus 0.5ex minus 0.2ex}{0.9ex}
+\titlespacing*{\subsection}{0pt}{1.3ex plus 0.4ex minus 0.2ex}{0.6ex}
+\titlespacing*{\paragraph}{0pt}{1.0ex plus 0.3ex minus 0.2ex}{0.8em}
+\hypersetup{colorlinks=true, linkcolor=darkblue, citecolor=darkblue, urlcolor=darkblue}
+\setlist{itemsep=1pt, topsep=2pt, parsep=0pt}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\SE}{\mathrm{SE}(3)}
+\newcommand{\T}{\mathbf{T}}
+\newcommand{\M}{\mathbf{M}}
+\newcommand{\ci}{\mathbf{c}}
+\newcommand{\G}{\mathcal{G}}
+
+\title{
+  \large\textnormal{CS7.503: Mobile Robotics || Final Submission}\\[0.5em]
+  \LARGE\textbf{\color{darkblue}Lifelong Mapping \& 3D Change Detection}
+}
+\author{
+  Ch Shreyash \\ 2024121008
+  \and
+  Farzana S \\ 2024121006
+  \and
+  Prajas Wadekar \\ 2024121009
+}
+
+\date{\small Code: \url{https://github.com/PrajasW/LM-3DCD-SG}}
+\begin{document}
+\maketitle
+\vspace{-2.2em}
+
+\begin{abstract}
+\noindent A robot that returns to a room it has mapped before must find its pose in the old map and report which objects were moved since its last visit. These moved objects make the task hard. Dense point-cloud registration treats them as outliers and returns only a pose. Learned scene-graph aligners also return only a pose and are trained on scans in which nothing changed. Objects that did not move keep the same distance to each other in both visits regardless of the frame of each scan. Our training-free method uses this property on object-level 3D scene graphs and takes the largest set of object matches whose pairwise distances agree as the static part of the room. The pose is then computed from this static set. Matches outside the static set are tested for a motion that aligns their points and so reveal the moved objects. Each scan is split into objects by a frozen point-cloud encoder and a feature-guided grouping of superpoints because a robot gets no annotated segmentation. Three recent encoders are compared for this step. These predicted segments let the method relocalize 88--94\% of the 110 visit pairs of the 3RScan validation split under random rigid transforms. Annotated segmentation gives 89\% on the same pairs. FPFH with RANSAC reaches 94.5\% but takes more than twice as long. Learned scene-graph aligners relocalize only about one third of the pairs. Moved-object detection with the estimated pose and annotated segmentation finds about half of the objects that moved by at least 10\,cm. Distances between objects that stayed in place thus give a simple and training-free way to relocalize in a changed room and to tell what moved.
+\end{abstract}
+
+%======================================================================================================================
+\section{Introduction}\label{sec:intro}
+
+Robots in homes, offices and labs return to the same rooms many times, and the rooms change between visits as chairs are pushed around, cushions and boxes are moved and doors are opened. On every visit the robot must find its pose in the map from the previous visit, with no odometry data linking the two, and it should know which objects moved so that the map can be corrected object by object. Replacing the map with the new scan would lose the objects the robot cannot currently see and the identity of the objects, while appending every scan would make the map grow with each visit. Object-level 3D scene graphs~\cite{wald2020learning} store the room as a set of objects and make per-object corrections possible.
+
+Dense registration, such as FPFH features~\cite{rusu2009fpfh} with RANSAC~\cite{fischler1981ransac}, recovers the pose well, but it simply treats moved objects as outliers. Learned scene-graph aligners~\cite{sarkar2023sgaligner,xie2024sgpgm,liu2025sgreg} are trained and evaluated on overlapping parts of a single unchanged scan, and they also output only a pose. We start instead from a property of rigid scenes, namely that two objects that did not move are the same distance apart in both visits, regardless of the frame. On object-level graphs this frames relocalization as a search for the largest set of mutually consistent object matches. This is a problem over a few objects rather than thousands of points, and the smaller consistent sets that remain are candidates for groups of objects that moved together.
+
+Object-level methods are usually evaluated on annotated object segments. We additionally replace the annotation with segments predicted by point-cloud encoders~\cite{wu2025sonata,zhang2025concerto,zhang2026utonia} and a training-free grouping step, so that the whole pipeline can run on raw scans. Our contributions are the following.
+\begin{enumerate}[label=(\roman*), leftmargin=*]
+  \item A training-free relocalization method that computes the pose from the largest set of object matches whose distances agree, and declines when this set is weak.
+  \item A moved-object detector that accepts a motion only if it clearly improves the fit of the object's points.
+  \item A segmentation stage from a frozen self-supervised encoder and a training-free superpoint grouping.
+  \item An evaluation on all 110 visit pairs of the 3RScan validation split under random rigid transforms.
+\end{enumerate}
+
+%======================================================================================================================
+\section{Related Work}\label{sec:related}
+
+\paragraph{Scene-graph alignment and relocalization.} RIO~\cite{wald2019rio} introduced 3RScan and object relocalization across rescans, and 3DSSG~\cite{wald2020learning} annotates every 3RScan scan with an object-level scene graph. SGAligner~\cite{sarkar2023sgaligner} learns an embedding for each object from its points, relations and attributes, matches objects across the two graphs by embedding similarity, and then registers the two scans using the points of the matched objects. SG-PGM~\cite{xie2024sgpgm} solves the object matching as partial graph matching and uses the result to weight point correspondences for registration. SG-Reg~\cite{liu2025sgreg} makes this process faster. These methods need training, are evaluated on overlapping parts of a single scan where nothing has
+changed, and discard objects without a match, so they give a pose but do not say which objects changed. ROMAN~\cite{peterson2025roman}, the closest training-free method, aligns two object maps for global localization by keeping a set of mutually consistent object matches, but it too outputs only the pose.
+
+\paragraph{Consistency-based data association and robust registration.} Our static-set selection follows PCM~\cite{mangelson2018pcm}, which keeps the maximum clique of pairwise-consistent measurements when merging maps. TEASER~\cite{yang2021teaser} applies the same pairwise distance test to point correspondences. Classical global registration typically matches FPFH features~\cite{rusu2009fpfh} with RANSAC~\cite{fischler1981ransac} and refines with ICP~\cite{chen1992pointplane}. Applied to objects, the pairwise test shrinks the problem from thousands of correspondences to tens, and each agreeing set is either the static part of the room or a group of objects that moved together.
+
+\paragraph{Change detection.} Objects Can Move~\cite{adam2022objects} detects moved, added and removed parts between two scans that are already aligned and outputs unlabelled clusters. Living Scenes~\cite{zhu2024livingscenes} relocalizes and reconstructs objects across 3RScan rescans, again given the scan alignment. None of them combine relocalization (without known alignment) with per-object change labels.
+
+\paragraph{Self-supervised 3D encoders.} Point Transformer V3~\cite{wu2024ptv3} is the backbone of a recent family of self-supervised encoders. Sonata~\cite{wu2025sonata} is trained by self-distillation on 3D point clouds, Concerto~\cite{zhang2025concerto} adds joint 2D--3D self-distillation, and Utonia~\cite{zhang2026utonia} trains a single encoder for indoor, outdoor, object and CAD point clouds. For each encoder, the authors also release a linear segmentation head for the 20 ScanNet~\cite{dai2017scannet} classes, trained on the frozen features, which we use unchanged. None of the three papers lists 3RScan among its pretraining data.
+
+\begin{table}[t]
+\centering\small
+\caption{What related methods provide ($\checkmark$ yes, -- no, $\circ$ partial). Pose: without an initial alignment. Moved: per-object labels. Training-free: on the target data.}
+\label{tab:capabilities}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Method & Pose & Moved & Training-free \\
+\midrule
+SGAligner~\cite{sarkar2023sgaligner}, SG-PGM~\cite{xie2024sgpgm}, SG-Reg~\cite{liu2025sgreg} & $\checkmark$ & -- & -- \\
+ROMAN~\cite{peterson2025roman} & $\checkmark$ & -- & $\checkmark$ \\
+Objects Can Move~\cite{adam2022objects} / Living Scenes~\cite{zhu2024livingscenes} & -- & $\circ$ & $\checkmark$ / -- \\
+FPFH~\cite{rusu2009fpfh} + RANSAC~\cite{fischler1981ransac} or TEASER++~\cite{yang2021teaser} & $\checkmark$ & -- & $\checkmark$ \\
+\textbf{Ours} & $\checkmark$ & $\checkmark$ & $\checkmark$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%======================================================================================================================
+\section{Problem Formulation}\label{sec:problem}
+
+The map is an object-level scene graph $\G^{M}$ with node set $\mathcal V^M$, in a fixed frame. Each object node $o$ stores its points $P_o\subset\R^3$, centroid $\ci_o$, class $\ell_o$, extents $\mathbf e_o\in\R^3$ and height above the floor $h_o$. Floor, walls and ceiling are kept as structure nodes. A new visit gives a graph $\G^{N}$ with node set $\mathcal V^N$ in its own frame. The frames differ by an unknown rigid transform $\T^\star\in\SE$; there is no initial guess. Between the visits some objects were moved. Given $\G^M$ and $\G^N$, we estimate
+\begin{enumerate}[label=(P\arabic*), leftmargin=*]
+  \item a pose $\hat\T\in\SE$ that maps every unchanged visit object onto its map position, or a failure report $\bot$ when it cannot be determined;
+  \item one-to-one matches $S\subset\mathcal V^M\times\mathcal V^N$ for static objects, and the map objects that moved, each with its rigid motion $\M_o$ and its new instance.
+\end{enumerate}
+The object segments are either given (here, the 3RScan annotation) or predicted from the raw scan (\cref{sec:method-seg}).
+
+%======================================================================================================================
+\section{Method}\label{sec:method}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=1\linewidth]{figures/final_pipeline.pdf}
+    
+\caption{Overview of our method for one visit. Both scans are segmented into objects and turned into graphs; candidate matches are filtered to the largest distance-consistent set, which gives the pose; the leftover consistent groups and candidates are then tested for motions.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Object segmentation}\label{sec:method-seg}
+We obtain objects without annotation by merging small mesh patches using features from a frozen encoder. Each 3RScan mesh comes with \emph{superpoints}, a geometric over-segmentation into small patches that rarely cross object boundaries. We compare three encoders (\cref{sec:related}): Utonia (137M parameters), Sonata (108M) and Concerto (208M), each with its released ScanNet-20 classification head. The encoder runs on the mesh vertices (coordinates, colours and normals), optionally with extra points sampled on the faces every 2\,cm, and gives each vertex a feature vector $\mathbf f$ and class probabilities. We average both over each superpoint and assign it its most likely class. Floor and wall superpoints are treated as structure, and flat superpoints near the top of the room as ceiling, a class ScanNet-20 lacks. Neighbouring superpoints of the same class (vertices within $r_g$) are then merged greedily, most similar pair first, while the cosine similarity of their mean features is at least $\theta_f$. Regions under 50 points join their most similar neighbour if the similarity is at least 0.5 and are otherwise dropped. Each scan is segmented independently in its own gravity-aligned frame, as an IMU would provide. $\theta_f$, $r_g$ and the use of face samples are tuned per encoder on training rooms (\cref{sec:setup}).
+
+\subsection{Scene-graph construction}\label{sec:method-graph}
+Floor, wall and ceiling segments become structure nodes, and every other segment with at least 50 points becomes an object node. A plane fitted to the floor gives the up direction $\mathbf n$. Each object is described by quantities that do not change with the robot's frame, namely its class $\ell_o$, its centroid height above the floor $h_o$, its vertical extent along $\mathbf n$, and the two sides of the smallest rectangle around its footprint, which, unlike PCA axes, are stable for square footprints. Extents use the 2nd and 98th percentiles of the points, and an object's radius $r_o$ is half the diagonal of its extent box. The graphs also carry relation edges (3DSSG relations and proximity), but our method uses only the nodes.
+
+\subsection{Candidate matches}\label{sec:method-cand}
+We first propose which visit objects could be which map objects, using only the frame-independent description of each object. For every map object $a$ and visit object $b$ of the same class, we compute a dissimilarity score from their three extents and their heights above the floor,
+\begin{equation}
+  \kappa(a,b)=\sum_{j=1}^{3}\bigl|\log(e_{a,j}+\epsilon)-\log(e_{b,j}+\epsilon)\bigr|+\frac{|h_a-h_b|}{\sigma_h}.
+  \label{eq:kappa}
+\end{equation}
+The logarithm makes the size term relative, so a 10\% size difference counts the same for small and large objects. A pair $(a,b)$ becomes a candidate match if $\kappa(a,b)\le\kappa_{\max}$ and either $b$ is one of the $k$ visit objects most similar to $a$ or $a$ is one of the $k$ map objects most similar to $b$ (\cref{tab:params}). Identical objects, such as a row of chairs, thus get several candidates each, and the next stage decides which one is right.
+
+\subsection{Static-set selection}\label{sec:method-clique}
+If two objects did not move, the distance between them is the same in the map and in the visit. We use this to test pairs of candidate matches. Two matches $m=(a,b)$ and $m'=(a',b')$ with $a\ne a'$ and $b\ne b'$ are \emph{compatible} if
+\begin{equation}
+ \bigl|\|\ci_a-\ci_{a'}\|-\|\ci_b-\ci_{b'}\|\bigr|\le\tau_{mm'}\quad\text{and}\quad
+ \bigl|(h_a-h_{a'})-(h_b-h_{b'})\bigr|\le\tau_{mm'},\qquad \tau_{mm'}=\tau_0+\beta\,(r_m+r_{m'}).
+ \label{eq:compat}
+\end{equation}
+The first condition says that the distance between $a$ and $a'$ in the map equals the distance between $b$ and $b'$ in the visit, up to a tolerance $\tau_{mm'}$. The second says the same for how much higher one object sits than the other; it rejects an upside-down scene, which has the same distances, though not a mirror image through a vertical plane. The tolerance has a fixed part $\tau_0$ for noise and a part that grows with $r_m=\max(r_a,r_b)$, the larger radius of the two objects in $m$, because if only part of a large object is seen, its centroid computed from that part can lie far from its centroid in the map.
+
+The static set $S$ is the largest group of candidates that are all pairwise compatible, that is, the maximum clique of the graph that links compatible candidates (exact search, ties broken by the lowest total $\kappa$). A wrong match can only join $S$ if it passes the test with every other member of $S$. Removing $S$ and repeating the search gives further cliques of at least two matches, which are candidate groups of objects that moved together.
+
+\subsection{Pose estimation}\label{sec:method-pose}
+With at least three static objects that do not lie on one line (the second principal standard deviation of their centroids is at least 0.2\,m), we fit a rigid transform that maps the visit centroids of $S$ onto their map centroids in closed form, as a weighted Kabsch/Umeyama problem~\cite{umeyama1991}. Each object $i\in S$ is weighted by $w_i=(0.1\,\mathrm{m}+r_i)^{-1}$, so that large objects, whose centroids are less certain, count less. We also require the rotation to align the two floor normals, so that both floors are level; the normals enter as an extra pair of directions, weighted so that they count as much as the centroids. Point-to-plane ICP~\cite{chen1992pointplane} on the points of $S$ and of the floor, walls and ceiling refines the pose at three scales. The method declines ($\bot$) if $S$ is too small, nearly collinear, or fits the points poorly after ICP (fitness $\varphi$ below $\varphi_{\min}=0.3$).
+
+\subsection{Moved-object detection}\label{sec:method-moved}
+Once the pose is applied, a static object overlaps its map position and a moved object does not. We pair the remaining objects in three one-to-one, same-class stages and accept a proposed motion $\M$ of a map object only if the objects' points satisfy
+\begin{equation}
+  f(\M)\ge f_{\min},\qquad f(\M)-f(\mathbf I)\ge\Delta,\qquad \angle\bigl(\M\mathbf n,\mathbf n\bigr)\le\theta,
+  \qquad \bar d(\M)\ge d_{\min},
+  \label{eq:accept}
+\end{equation}
+where $f(\M)$ is the share of the map object's points that lie within 5\,cm of a point of the visit object after moving it by $\M$, $\mathbf I$ means no motion, and $\bar d$ is the average distance the points travel. In words, the moved object must fit the visit object well, fit clearly better than if it had stayed where it was, remain upright, and move by a noticeable distance (the thresholds are in \cref{tab:params}).
+
+\emph{(i) Static recovery.} Objects outside $S$ whose centroids coincide under $\hat\T$, or whose points already overlap in place, are also matched as static, for example an opened curtain. Conversely, an object turned on the spot, such as a rotated chair, keeps its centroid and can end up in $S$. We therefore re-check every static match on its points and label it moved if the points do not overlap in place but do after a local alignment that passes \cref{eq:accept}.
+
+\emph{(ii) Groups.} Objects moved together keep their mutual distances, so we search the unused candidates again for maximum cliques. Each clique of two or more objects gets one shared motion, which must pass \cref{eq:accept}.
+
+\emph{(iii) Single objects.} Each remaining same-class pair is aligned by ICP, started from eight headings 45$^\circ$ apart about the vertical, since the object may have been turned, and kept if the best fit passes \cref{eq:accept}. Because identical objects can fit several partners, each pair gets a cost (its $\kappa$ plus penalties for a poor fit and for the distance moved), and the Hungarian algorithm~\cite{kuhn1955hungarian} picks the one-to-one pairing with the lowest total cost.
+
+
+%======================================================================================================================
+\section{Experimental Setup}\label{sec:setup}
+
+\begin{table}[t]
+\centering\small
+\caption{Relocalization on the 110 validation pairs under random transforms. Ret.: pose returned. Wrong: returned but outside 20\,cm/20$^\circ$. RRE, RTE: medians over returned poses. Time includes segmentation for the encoder variants. Aligned: success at 20\,cm/20$^\circ$ with pre-aligned visits (separate run, without the encoder variants). Bold: best per column.}
+\label{tab:main}
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lcccccccccc@{}}
+\toprule
+ & Ret. & Wrong & 10\,cm & 20\,cm & RR & RRE & RTE & \multicolumn{2}{c}{Time (s)} & Aligned \\
+Method & (\%) & (\%) & 10$^\circ$ & 20$^\circ$ & (\%) & ($^\circ$) & (cm) & pair & online & 20/20 \\
+\midrule
+SGAligner~\cite{sarkar2023sgaligner} & 40.9 & 9.1 & 27.3 & 31.8 & 32.7 & 1.45 & 5.4 & 3.37 & -- & 79.1 \\
+SG-PGM~\cite{xie2024sgpgm} & 100 & 66.4 & 27.3 & 33.6 & 35.5 & 17.9 & 68.3 & 4.09 & -- & 74.5 \\
+FPFH + TEASER++~\cite{yang2021teaser} & 100 & 9.1 & 75.5 & 90.9 & 93.6 & 0.98 & 3.8 & 1.90 & 1.74 & 90.9 \\
+FPFH + RANSAC~\cite{fischler1981ransac} & 100 & 5.5 & \textbf{79.1} & \textbf{94.5} & \textbf{97.3} & \textbf{0.96} & \textbf{3.7} & 4.78 & 4.60 & \textbf{92.7} \\
+\midrule
+Ours, annotated seg. & 93.6 & \textbf{4.5} & 72.7 & 89.1 & 91.8 & 0.97 & 4.0 & \textbf{0.24} & \textbf{0.18} & 89.1 \\
+Ours + Utonia & 98.2 & \textbf{4.5} & 77.3 & 93.6 & 96.4 & 1.03 & 4.1 & 2.07 & 0.99 & -- \\
+Ours + Sonata & 96.4 & 7.3 & 74.5 & 89.1 & 91.8 & 0.98 & 3.8 & 2.04 & 0.99 & -- \\
+Ours + Concerto & 93.6 & 5.5 & 72.7 & 88.2 & 90.9 & 0.99 & 3.8 & 2.12 & 1.03 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Data and protocol.} We use all 47 rooms of the 3RScan~\cite{wald2019rio} validation split with their 3DSSG annotations~\cite{wald2020learning}. Each reference scan is a map and each of its rescans a visit, giving 110 pairs (157 scans) with 383 annotated moved objects, 236 of which moved by at least 10\,cm. For every pair we store one random rigid transform, with a rotation drawn uniformly from $\mathrm{SO}(3)$ and a translation drawn uniformly from $[-2,2]^3$\,m. The transform is applied to the visit after segmentation (\cref{sec:method-seg}) and before any method sees it, and the 3RScan alignment is used only for scoring. In a second run the visits are given already aligned, which is the setting the learned baselines were trained in.
+
+\paragraph{Metrics.} A visit counts as relocalized if its rotation error (RRE) and translation error (RTE) are both below the RIO thresholds~\cite{wald2019rio} of 10\,cm and 10$^\circ$ or of 20\,cm and 20$^\circ$, and a declined visit counts as a failure. As in~\cite{sarkar2023sgaligner,xie2024sgpgm,liu2025sgreg}, we also report registration recall (RR), the share of visits whose points lie within 0.2\,m RMSE of their true positions, and the median RRE and RTE of returned poses. A map object labelled as moved is correct only if it is annotated as moved \emph{and} matched to the right visit instance. We report precision, recall over all moves and over moves of at least 10\,cm, the F1 score from precision and the latter recall, and the median ADD-S error of correct moves, which is the mean distance from the object's points under the estimated motion to the nearest points under the true motion.
+
+\paragraph{Time.} The \emph{time per pair} covers processing both scans from scratch, including segmentation. The \emph{online time} assumes that the map was processed once and cached, with the same allowance for the FPFH baselines' map features. Reading files is not counted, and the 3RScan superpoints are taken as given. The encoders and learned aligners run on an RTX 2080 Ti GPU and everything else on the CPU, one method at a time on the same machine.
+
+\paragraph{Baselines.} For relocalization we use the strongest methods whose 3RScan code we could run. These are the learned scene-graph aligners SGAligner~\cite{sarkar2023sgaligner} and SG-PGM~\cite{xie2024sgpgm}, with their released checkpoints trained on the 3RScan training split and run on the annotated 3DSSG graphs, and the training-free FPFH~\cite{rusu2009fpfh} with RANSAC~\cite{fischler1981ransac} and FPFH with TEASER++~\cite{yang2021teaser}, both refined with ICP. SG-Reg~\cite{liu2025sgreg} does not release a model that we could run on 3RScan. For moved objects, the nearest-centroid baseline uses our pose, matches objects of the same class one-to-one by centroid distance, and labels a match as moved if the two centroids are further apart than the static tolerance (settings in \cref{app:impl}).
+
+\paragraph{Parameter selection.} No validation pair was used for any choice. The graph and relocalization parameters were chosen on annotated segments of 6 training rooms (22 pairs), and the moved-object thresholds on 40 other training rooms (78 pairs). Each encoder's segmentation settings were chosen on the same 78 pairs by a fixed rule that prefers the highest success at 20\,cm/20$^\circ$, then the highest AP@50, and then the cheaper input (\cref{tab:params,tab:tuning}).
+
+%======================================================================================================================
+\section{Results}\label{sec:results}
+
+
+\subsection{Relocalization with annotated segmentation}\label{sec:res-reloc}
+With annotated segmentation, our method relocalizes 98 of the 110 visits (\cref{tab:main}), while FPFH with RANSAC relocalizes 6 more and FPFH with TEASER++ 2 more. Our method returns as few wrong poses as any other method, because most of its failures are declines, where it reports that it cannot determine the pose instead of returning a wrong one.
+
+Our success at 20\,cm/20$^\circ$ and our RR do not change under the random transforms, because every quantity the method uses is independent of the frame. The learned aligners, in contrast, lose more than half of their success under the same transforms (\cref{tab:main,fig:curves}), which is consistent with encoders that read object points in the input frame. (The random-transform evaluation reported for SG-PGM rotated only the registration points, not the scene-graph objects.) Our small drop at 10\,cm/10$^\circ$ comes from the metric rather than the method. RTE compares translation vectors, so a small rotation error produces a larger translation error when the scene is far from the frame origin, and the random translation moves the scene further away.
+
+\Cref{fig:consistency} shows how well the distance test of \cref{eq:compat} separates good matches from bad ones on its own. Over all candidate pairs in the 110 visits, it accepts about 90\% of the pairs in which both matches are correct and both objects stayed in place, and rejects more than 75\% of the pairs that contain a wrong match or a moved object. The clique then removes most wrong matches that pass, since each must agree with every member of the static set.
+
+\begin{figure}[t]
+\centering
+\begin{minipage}[b]{0.40\linewidth}\centering
+  \includegraphics[width=\linewidth]{figures/consistency.pdf}
+  \caption{Distance residuals (\cref{eq:compat}) of all candidate pairs over their tolerance $\tau$ (accepted left of the dashed line).}
+  \label{fig:consistency}
+\end{minipage}\hfill
+\begin{minipage}[b]{0.57\linewidth}\centering
+  \includegraphics[width=\linewidth]{figures/final_curves.pdf}
+  \caption{Pairs relocalized within $t$\,cm and $t^\circ$, with random transforms (left) and pre-aligned visits (right, separate run).}
+  \label{fig:curves}
+\end{minipage}
+\end{figure}
+
+\subsection{Relocalization with predicted segmentation}\label{sec:res-seg}
+With predicted segments, our method relocalizes about as many visits as with the annotation (\cref{tab:main}). Utonia relocalizes 5 more pairs, Sonata the same number and Concerto one fewer. On the 78 training pairs, all three encoders and the annotation relocalized the same number of pairs. With Utonia, our method is within one pair of FPFH with RANSAC.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/final_segmentation.pdf}
+\caption{One validation room, top-down, segmented by the annotation and by each encoder with our grouping (arbitrary colour per segment, structure grey). All four relocalize every rescan of this room.}
+\label{fig:segmentation}
+\end{figure}
+
+\begin{table}[t]
+\centering\small
+\caption{Segmentation quality on the 157 validation scans (class-agnostic instances against annotated objects; mean cov.: mean best IoU per annotated object; semantic mIoU over ScanNet-20) and the resulting graphs (means per pair). Static P/R: static-set precision and recall against unchanged annotated objects; a predicted piece counts as the annotated object holding at least half of its points. Centroid-only: pose without ICP.}
+\label{tab:seg}
+\setlength{\tabcolsep}{3.4pt}
+\begin{tabular}{@{}lcccccccccc@{}}
+\toprule
+ & pieces / & AP@25 & AP@50 & mean & sem. & objects & candi- & $|S|$ & static & centroid-only \\
+Segmentation & object & & & cov. & mIoU & in map & dates & & P / R (\%) & 20/20 (\%) \\
+\midrule
+annotation & 1 & -- & -- & -- & -- & 28.2 & 38.1 & 13.3 & 72.6 / 65.6 & 84.5 \\
+Utonia & 2.6 & 20.5 & 6.8 & 42.4 & 60.5 & 70.2 & 164.0 & 15.5 & 56.7 / 38.1 & 79.1 \\
+Sonata & 3.7 & 12.8 & 2.2 & 36.9 & 54.0 & 103.5 & 276.5 & 20.4 & 58.0 / 41.1 & 82.7 \\
+Concerto & 2.8 & 17.2 & 4.8 & 40.8 & 56.3 & 75.8 & 188.7 & 16.5 & 54.4 / 36.6 & 71.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{Over-segmentation helps relocalization.} The predicted segments are far from clean object instances, since each annotated object is split into about three pieces and AP@50 is low (\cref{fig:segmentation,tab:seg}). This follows from our selection rule (\cref{sec:setup}), which puts relocalization success first. On the training pairs, success increased as objects were split into more pieces, and the settings closest to one piece per object relocalized at least two fewer pairs than the chosen ones. Finer segments produce more candidates and larger static sets (\cref{tab:seg}), and all three encoders relocalize the 3 pairs on which the annotated static set is degenerate or fits poorly. We suspect, without having tested it, that relocalization depends more on pieces being cut the same way in both visits than on whole objects. The 3RScan annotation was drawn on the same superpoints, so their boundaries already follow the annotated objects (see \hyperref[sec:limitations]{Limitations}).
+
+\emph{The pose depends more on ICP with predicted pieces.} A pose computed from centroids alone, without ICP, is less accurate with predicted pieces than with the annotation (\cref{tab:seg}), probably because the centroid of a piece depends on how the object was cut in each visit.
+
+\emph{Better segmentation does not always mean better relocalization.} Utonia scores best on every segmentation measure, followed by Concerto and then Sonata, yet Sonata and Concerto relocalize within one pair of each other. Two experiments with Utonia separate the effect of the class labels from that of the instances. Using the annotated instances with Utonia's class labels (by majority vote) relocalizes 9 fewer pairs than using the annotated labels, and gains none. Allowing candidates to match across classes, with a cost penalty, changes no outcome.
+
+\subsection{Running time}\label{sec:res-time}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.58\linewidth]{figures/final_runtime.pdf}
+\caption{Mean time per pair by stage, with both scans processed from scratch.}
+\label{fig:runtime}
+\end{figure}
+
+When the segmentation is given, our method takes a quarter of a second per pair, about 20 times less than FPFH with RANSAC. With predicted segmentation, most of the time goes to segmenting the two scans (\cref{fig:runtime}, with per-stage times in \cref{tab:cost}), and a pair takes less than half as long as with FPFH and RANSAC and slightly longer than with FPFH and TEASER++. With the map processed once and cached, which we allow for every method, a visit takes about one second, under a quarter of RANSAC's time. These comparisons favour our method somewhat, since the encoders run on a GPU, the FPFH baselines on a CPU, and the superpoints are precomputed.
+
+\subsection{Moved-object detection}\label{sec:res-moved}
+
+\begin{table}[t]
+\centering\small
+\caption{Moved objects on the 110 pairs. P: precision. R, R$_{10}$: recall over all 383 moves and over the 236 moves of at least 10 cm; F1 from P and R$_{10}$. FP$_s$: static objects labelled moved. ADD-S: median error of correct moves (cm).}
+\label{tab:moved}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Method & Predicted & P & R & R$_{10}$ & F1 & FP$_s$ & ADD-S \\
+\midrule
+Nearest centroid (our pose) & 517 & 23.6 & 31.9 & 49.2 & 31.9 & 296 & 7.4 \\
+Ours, no static re-check & 242 & 36.8 & 23.2 & 36.9 & 36.8 & 75 & 3.7 \\
+Ours, no groups & 327 & \textbf{40.7} & \textbf{34.7} & 53.4 & \textbf{46.2} & 106 & 3.5 \\
+\textbf{Ours} & 325 & 40.0 & 33.9 & 52.5 & 45.4 & 105 & 3.6 \\
+\midrule
+Ours, true pose & 425 & 35.8 & 39.7 & 58.9 & 44.5 & 175 & 2.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Our method finds about half of the moves of at least 10\,cm and places 94\% of its correct moves within 10\,cm ADD-S (\cref{tab:moved}), so the motions it finds are accurate and the harder part is deciding which objects moved. Checking motions on the points, instead of comparing centroids, is what separates it from nearest-centroid matching. It detects short moves and objects turned in place (56\% against 29\% recall on moves of 10--20\,cm), and it labels only about a third as many static objects as moved. Without the re-check of static matches, recall on moves of at least 10\,cm drops by about a third.
+
+Most false alarms are soft or hinged objects, such as pillows, curtains, plants and doors, whose shape changes between visits. Most missed moves are too small to detect after the pose is applied, left without a match, or matched to the wrong one of several identical objects (\cref{fig:fates} in the appendix). The true pose does not improve F1. The group stage does not help yet, since only about a third of the 53 objects it labels as moved really moved. Precision was higher on the training rooms used to choose the thresholds (58\%), so the thresholds partly overfit them.
+
+\subsection{Failure analysis}\label{sec:failures}
+Of the 110 pairs, 21 fail with at least one of the four segmentations. On 3 of them, every method, including both FPFH baselines, returns almost the same pose a few degrees and 20--35\,cm from the reference alignment, so the methods agree with each other but not with the reference. Most other failures come from repeated or symmetric layouts, such as a caf\'e with a row of identical table sets and no walls, where one rescan is matched one table set off, and a small living room where several variants decline or return poses turned by about 170$^\circ$. Other failures depend on the segmentation. Sonata fails on 5 of the 9 rescans of one room where Utonia fails on none, and Concerto declines 4 pairs that every other variant relocalizes.
+
+%======================================================================================================================
+\section{Conclusion}\label{sec:conclusion}
+Objects that did not move keep the same distance to each other. Checking this property on a few object matches is enough to relocalize a revisited room under any rigid transform, without training and with few wrong poses, and the same test proposes moved objects that are then confirmed on their points. Frozen point-cloud encoders with a simple grouping step can replace annotated segments, and with Utonia our method relocalizes nearly as many visits as FPFH with RANSAC in less than half the time.
+
+%======================================================================================================================
+\section*{Limitations and Future Work}\label{sec:limitations}
+\addcontentsline{toc}{section}{Limitations and Future Work}
+\begin{itemize}[leftmargin=*]
+  \item \emph{Symmetric and repeated layouts.} The distance test compares only distances between objects, so it cannot tell an arrangement of objects from its mirror image, or tell apart identical objects in a row. In such rooms several static sets can pass the test equally well, and the method may choose the wrong one. Walls, doorways, object appearance or keeping several candidate poses could resolve these cases.
+  \item \emph{Superpoints from the dataset.} Our grouping merges the superpoints provided with 3RScan, on which the annotated objects were also drawn, so their boundaries already follow the objects. A robot would have to compute its own superpoints, which may be less accurate and would add to the running time. Each encoder was used only with its released ScanNet head.
+  \item \emph{Evaluation.} All experiments use one dataset of indoor rooms reconstructed as meshes, not raw sensor data. The timings compare GPU encoders with CPU baselines. The learned aligners kept their released weights, and retraining them with random rotations might narrow the gap.
+\end{itemize}
+
+\bibliographystyle{plain}
+{\small\bibliography{final_references}}
+
+%======================================================================================================================
+\clearpage
+\appendix
+\section{Implementation Details}\label{app:impl}
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Parameters of our method. Graph, candidate, static-set and pose parameters were chosen on 6 training rooms, the moved-object parameters on 40 other training rooms; the grouping parameters are shared by the three encoders.}
+\label{tab:params}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lll@{\hspace{2.2em}}lll@{}}
+\toprule
+Stage & Parameter & Value & Stage & Parameter & Value \\
+\midrule
+Graph & min.\ segment size & 50 points & Moved & $f_{\min}$, $\Delta$, $\theta$, $d_{\min}$ & 0.6, 0.3, 15$^\circ$, 0.10\,m \\
+Candidates & $k$ (both directions) & 3 & & in-place overlap (static) & 0.5 \\
+ & $\epsilon$, $\sigma_h$, $\kappa_{\max}$ & 5\,cm, 0.3\,m, 2.5 & & ICP voxel; radii & 3\,cm; 0.15, 0.05\,m \\
+Static set & $\tau_0$, $\beta$ & 0.10\,m, 0.10 & & ICP headings & 8 \\
+Pose & min.\ $|S|$; min.\ spread & 3; 0.2\,m & & cost weights: fit, distance & 2.0, 0.1/m \\
+ & ICP voxel; radii & 5\,cm; 0.3, 0.1, 0.05\,m & Grouping & min.\ region; join similarity & 50 points; 0.5 \\
+ & min.\ ICP fitness $\varphi_{\min}$ & 0.3 & & floor band & 0.15\,m \\
+ & & & & ceiling band; min.\ height & 0.3\,m; 1.8\,m \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Segmentation settings chosen per encoder on the 78 training pairs, from 42 settings each: $\theta_f\in\{\text{off},0.5,0.7,0.8,0.85,0.9,0.95\}$, $r_g\in\{3,5,10\}$\,cm, and two inputs (vertices only, or with 2\,cm face samples). The annotation relocalizes the same 88.5\% of these pairs.}
+\label{tab:tuning}
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+ & input & $\theta_f$ / $r_g$ & success & best, other input & range over grid & AP@50 & pieces / object \\
+\midrule
+Utonia & + faces & 0.90 / 5\,cm & 88.5\% & 85.9\% & 69.2--88.5\% & 6.9 & 2.5 \\
+Sonata & + faces & 0.90 / 3\,cm & 88.5\% & 87.2\% & 75.6--88.5\% & 2.4 & 3.8 \\
+Concerto & vertices & 0.90 / 10\,cm & 88.5\% & 87.2\% & 74.4--88.5\% & 5.4 & 2.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Hardware.} All experiments ran on one node of the Ada compute cluster at IIIT Hyderabad with two NVIDIA RTX 2080 Ti GPUs of 11\,GB each. The encoders and learned aligners each used one of the GPUs, and every method was timed alone on the node.
+
+\paragraph{Encoders.} The three encoders run with their released weights and linear ScanNet-20 heads, using each model's default input transform. Our GPU (Turing) does not support FlashAttention, so attention runs over patches of 1024 points; for Sonata and Concerto we evaluate the patches in chunks to fit the largest scans in 11\,GB, which gives identical outputs. The per-superpoint mean features are stored after projection onto their top 128 singular directions, which keeps at least 94.8\% of the squared singular values on every validation scan (median 98.4--99.6\%); cosine similarities are computed on these. The encoders' input grid sampling picks a random point per voxel, so predictions vary slightly from run to run.
+
+
+\paragraph{Baselines.}\label{app:baselines} SGAligner and SG-PGM read the pairs in SGAligner's data format, prepared by its own preprocessing, and run with their released weights and a GeoTransformer~\cite{qin2022geotransformer} backbone. We drop the 3DSSG ``inside'' relations, which that preprocessing rejects, and disable SG-PGM's internal augmentation, since the random transform is already in the data. Two corrections make the comparison fair: SGAligner's GC-RANSAC~\cite{barath2018gcransac} sampler expects correspondences sorted by score (unsorted, it returned no pose on over half of the pre-aligned pairs), and FPFH normals are oriented toward the scan centre, because the default orientation depends on the frame.
+
+\paragraph{Data and models.}\label{app:data} Scans come from the Hugging Face mirror \href{https://huggingface.co/datasets/maartenImjalli143/3RScan}{\texttt{maartenImjalli143/3RScan}}; metadata and 3DSSG graphs from the official release. The encoder weights are the authors' releases (\href{https://huggingface.co/Pointcept/Utonia}{Utonia}, \href{https://huggingface.co/facebook/sonata}{Sonata}, \href{https://huggingface.co/Pointcept/Concerto}{Concerto}). We trained no models, so there are no model artefacts of our own.
+
+\section{Additional Results}\label{app:results}
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{The 21 validation pairs that fail at 20\,cm/20$^\circ$ for at least one segmentation. $\checkmark$: success. Wrong poses: RRE/RTE. Declines: $\bot_s$ too few static objects, $\bot_d$ degenerate static set, $\bot_f$ low ICP fitness.}
+\label{tab:failures}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Reference / rescan & annotation & + Utonia & + Sonata & + Concerto & FPFH + RANSAC & FPFH + TEASER++ \\
+\midrule
+0cac7540 / 0cac7532 & 5$^\circ$/2.4\,m & 5$^\circ$/2.3\,m & \checkmark & 5$^\circ$/2.4\,m & \checkmark & 112$^\circ$/2.8\,m \\
+0cac7540 / 0cac7534 & 179$^\circ$/6.3\,m & $\bot_{f}$ & $\bot_{f}$ & $\bot_{f}$ & 178$^\circ$/5.0\,m & 89$^\circ$/4.7\,m \\
+10b17940 / c2d9933d & \checkmark & \checkmark & 90$^\circ$/4.1\,m & $\bot_{f}$ & \checkmark & \checkmark \\
+10b17940 / c2d99341 & \checkmark & \checkmark & $\bot_{d}$ & \checkmark & \checkmark & \checkmark \\
+10b17940 / c2d99343 & $\bot_{s}$ & \checkmark & 179$^\circ$/1.7\,m & \checkmark & 90$^\circ$/58\,cm & 115$^\circ$/53\,cm \\
+10b17940 / c2d99345 & \checkmark & \checkmark & 91$^\circ$/4.8\,m & \checkmark & \checkmark & \checkmark \\
+10b17940 / c2d99347 & \checkmark & \checkmark & 118$^\circ$/1.7\,m & 89$^\circ$/1.8\,m & \checkmark & \checkmark \\
+137a8158 / 5630cfd3 & 5$^\circ$/34\,cm & 4$^\circ$/33\,cm & 5$^\circ$/34\,cm & 5$^\circ$/34\,cm & 5$^\circ$/34\,cm & 5$^\circ$/34\,cm \\
+137a8158 / f2c76fe9 & 4$^\circ$/23\,cm & 4$^\circ$/23\,cm & 4$^\circ$/23\,cm & 4$^\circ$/23\,cm & 4$^\circ$/23\,cm & 4$^\circ$/23\,cm \\
+137a8158 / f2c76fed & $\bot_{f}$ & \checkmark & \checkmark & 12$^\circ$/2.7\,m & \checkmark & \checkmark \\
+422885b3 / 422885c5 & \checkmark & \checkmark & $\bot_{d}$ & \checkmark & \checkmark & \checkmark \\
+4238490c / 4238490a & \checkmark & \checkmark & \checkmark & $\bot_{d}$ & \checkmark & \checkmark \\
+6bde6081 / 6bde607b & $\bot_{f}$ & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark \\
+6bde6081 / 6bde607d & \checkmark & \checkmark & \checkmark & $\bot_{d}$ & \checkmark & \checkmark \\
+6bde60cb / 6bde60cd & $\bot_{s}$ & $\bot_{d}$ & 169$^\circ$/1.5\,m & $\bot_{d}$ & 169$^\circ$/1.6\,m & 135$^\circ$/1.5\,m \\
+6bde60cb / 6bde60cf & $\bot_{f}$ & 167$^\circ$/3.1\,m & $\bot_{f}$ & \checkmark & \checkmark & \checkmark \\
+8e0f1c28 / 20c993bd & $\bot_{d}$ & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark \\
+8e0f1c28 / 20c993bf & $\bot_{d}$ & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark \\
+bf9a3da2 / 10b1794e & \checkmark & \checkmark & \checkmark & $\bot_{s}$ & \checkmark & 19$^\circ$/87\,cm \\
+bf9a3da2 / cdcaf5bd & \checkmark & \checkmark & \checkmark & $\bot_{d}$ & \checkmark & \checkmark \\
+c7895f27 / c7895f29 & 4$^\circ$/22\,cm & 4$^\circ$/22\,cm & 4$^\circ$/22\,cm & 4$^\circ$/22\,cm & 4$^\circ$/22\,cm & 4$^\circ$/22\,cm \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[b]{0.50\linewidth}\centering
+\includegraphics[width=\linewidth]{figures/final_moved_fates.pdf}
+\captionof{figure}{Where the 236 annotated moves of at least 10\,cm end up. Found: labelled moved and matched to the right instance.}
+\label{fig:fates}
+\end{minipage}\hfill
+\begin{minipage}[b]{0.46\linewidth}\centering\footnotesize
+\captionof{table}{Mean time per pair (s), map + new scan. Encoder stage: normals, face samples, network and superpoint pooling.}
+\label{tab:cost}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & annot. & Utonia & Sonata & Concerto \\
+\midrule
+encoder stage & -- & 1.10 & 1.05 & 0.80 \\
+\quad network only & -- & 0.88 & 0.83 & 0.75 \\
+grouping & -- & 0.61 & 0.47 & 0.92 \\
+graphs & 0.11 & 0.22 & 0.34 & 0.24 \\
+cand.\ + static set & 0.002 & 0.020 & 0.060 & 0.034 \\
+pose & 0.13 & 0.13 & 0.13 & 0.12 \\
+\midrule
+per pair & 0.24 & 2.07 & 2.04 & 2.12 \\
+online & 0.18 & 0.99 & 0.99 & 1.03 \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{figure}
+
+\end{document}

@@ -1,0 +1,76 @@
+<mxfile host="app.diagrams.net" scale="1" border="0">
+  <diagram name="Page-1" id="m-4T-5DhKJ679-ieZxko">
+    <mxGraphModel dx="1911" dy="986" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0" adaptiveColors="auto">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="2" parent="1" style="rounded=1;arcSize=6;container=1;pointerEvents=0;whiteSpace=wrap;html=1;fillColor=#f4f8fd;strokeColor=#2a78d6;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;fontFamily=Georgia;fontSize=14;fontStyle=1;fontColor=#2a78d6;" value="Relocalization · implemented" vertex="1">
+          <mxGeometry height="126" width="680" x="400" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="3" parent="2" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#e3eefb;strokeColor=#2a78d6;fontFamily=Georgia;fontSize=14;fontColor=#16202b;" value="&lt;b&gt;Scene graph G&lt;sup&gt;N&lt;/sup&gt;&lt;/b&gt;&lt;br&gt;&lt;small&gt;class, extents, height&lt;/small&gt;" vertex="1">
+          <mxGeometry height="70" width="151.11111111111111" x="15.11111111111111" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="4" parent="2" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#e3eefb;strokeColor=#2a78d6;fontFamily=Georgia;fontSize=14;fontColor=#16202b;" value="&lt;b&gt;Step 1&lt;/b&gt;&lt;br&gt;&lt;small&gt;candidate matches&lt;/small&gt;" vertex="1">
+          <mxGeometry height="70" width="151.11111111111111" x="181.33333333333331" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="5" parent="2" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#e3eefb;strokeColor=#2a78d6;fontFamily=Georgia;fontSize=14;fontColor=#16202b;" value="&lt;b&gt;Step 2&lt;/b&gt;&lt;br&gt;&lt;small&gt;pairwise consistency →&lt;br&gt;maximum clique S&lt;/small&gt;" vertex="1">
+          <mxGeometry height="70" width="151.11111111111111" x="347.55555555555554" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="6" parent="2" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#e3eefb;strokeColor=#2a78d6;fontFamily=Georgia;fontSize=14;fontColor=#16202b;" value="&lt;b&gt;Step 3&lt;/b&gt;&lt;br&gt;&lt;small&gt;pose T̂ (Kabsch + ICP)&lt;br&gt;or decline ⊥&lt;/small&gt;" vertex="1">
+          <mxGeometry height="70" width="151.11111111111111" x="513.7777777777777" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="7" edge="1" parent="2" source="3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#52514e;strokeWidth=1.5;endArrow=block;endFill=1;endSize=6;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="8" edge="1" parent="2" source="4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#52514e;strokeWidth=1.5;endArrow=block;endFill=1;endSize=6;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="9" edge="1" parent="2" source="5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#52514e;strokeWidth=1.5;endArrow=block;endFill=1;endSize=6;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="10" parent="1" style="rounded=1;arcSize=6;container=0;pointerEvents=0;whiteSpace=wrap;html=1;fillColor=#fafafa;strokeColor=#9e9e9e;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;fontFamily=Georgia;fontSize=14;fontStyle=1;fontColor=#6b6b6b;movable=0;resizable=0;rotatable=0;deletable=0;editable=0;locked=1;connectable=0;" value="Change detection &amp;amp; map update" vertex="1">
+          <mxGeometry height="126" width="680" x="400" y="236" as="geometry" />
+        </mxCell>
+        <mxCell id="11" parent="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontFamily=Georgia;fontSize=14;fontColor=#16202b;" value="&lt;b&gt;New visit&lt;/b&gt;&lt;br&gt;&lt;small&gt;point cloud + segments&lt;/small&gt;" vertex="1">
+          <mxGeometry height="60" width="150" x="210" y="125" as="geometry" />
+        </mxCell>
+        <mxCell id="12" parent="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontFamily=Georgia;fontSize=14;fontColor=#16202b;" value="&lt;b&gt;Map G&lt;sup&gt;M&lt;/sup&gt;&lt;/b&gt;&lt;br&gt;&lt;small&gt;previous visit&lt;/small&gt;" vertex="1">
+          <mxGeometry height="55" width="150" x="581.33" y="10" as="geometry" />
+        </mxCell>
+        <mxCell id="13" parent="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontFamily=Georgia;fontSize=14;fontColor=#16202b;" value="&lt;b&gt;Updated map&lt;/b&gt;&lt;br&gt;&lt;small&gt;G&lt;sup&gt;M′&lt;/sup&gt;, same object IDs&lt;/small&gt;" vertex="1">
+          <mxGeometry height="60" width="150" x="210" y="281" as="geometry" />
+        </mxCell>
+        <mxCell id="14" edge="1" parent="1" source="11" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#52514e;strokeWidth=1.5;endArrow=block;endFill=1;endSize=6;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="15" edge="1" parent="1" source="12" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#52514e;strokeWidth=1.5;endArrow=block;endFill=1;endSize=6;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="16" edge="1" parent="1" source="6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#52514e;strokeWidth=1.5;endArrow=block;endFill=1;endSize=6;fontFamily=Georgia;fontSize=13;fontColor=#16202b;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" target="20" value="S, T̂, candidates">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="17" edge="1" parent="1" source="18" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#9e9e9e;strokeWidth=1.5;dashed=1;endArrow=block;endFill=1;endSize=6;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="18" parent="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#f2f2f2;strokeColor=#9e9e9e;dashed=1;dashPattern=6 4;fontFamily=Georgia;fontSize=14;fontColor=#52514e;" value="&lt;b&gt;Step 6&lt;/b&gt;&lt;br&gt;&lt;small&gt;per-object map edit&lt;/small&gt;" vertex="1">
+          <mxGeometry height="70" width="151.11111111111111" x="445.0033333333332" y="276" as="geometry" />
+        </mxCell>
+        <mxCell id="19" parent="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#f2f2f2;strokeColor=#9e9e9e;dashed=1;dashPattern=6 4;fontFamily=Georgia;fontSize=14;fontColor=#52514e;" value="&lt;b&gt;Step 5&lt;/b&gt;&lt;br&gt;&lt;small&gt;removed / added /&lt;br&gt;not observed (depth)&lt;/small&gt;" vertex="1">
+          <mxGeometry height="70" width="151.11111111111111" x="679.9955555555555" y="276" as="geometry" />
+        </mxCell>
+        <mxCell id="20" parent="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#e3eefb;strokeColor=#2a78d6;fontFamily=Georgia;fontSize=14;fontColor=#16202b;" value="&lt;b&gt;Step 4&lt;/b&gt;&lt;br&gt;&lt;small&gt;moved objects: groups&lt;br&gt;and single objects (ICP)&lt;/small&gt;" vertex="1">
+          <mxGeometry height="70" width="151.11111111111111" x="913.7777777777777" y="276" as="geometry" />
+        </mxCell>
+        <mxCell id="21" edge="1" parent="1" source="20" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#9e9e9e;strokeWidth=1.5;dashed=1;endArrow=block;endFill=1;endSize=6;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="19">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="22" edge="1" parent="1" source="19" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#9e9e9e;strokeWidth=1.5;dashed=1;endArrow=block;endFill=1;endSize=6;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="18">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="23" parent="1" style="text;html=1;align=right;verticalAlign=middle;fontFamily=Georgia;fontSize=12;fontColor=#6b6b6b;" value="solid blue: implemented · dashed grey: planned" vertex="1">
+          <mxGeometry height="24" width="330" x="740" y="240" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,420 @@
+{
+ "all": [
+  {
+   "method": "Ours (Step 4)",
+   "GT moved": 383,
+   "GT moved \u226510cm": 236,
+   "pred. moved": 325,
+   "TP": 130,
+   "precision (%)": 40.0,
+   "recall (%)": 33.942558746736296,
+   "recall \u226510cm (%)": 52.54237288135593,
+   "F1 \u226510cm (%)": 45.42124542124542,
+   "FP: static": 105,
+   "FP: wrong instance": 32,
+   "FP: other": 58,
+   "median ADD (cm)": 6.281236498159751,
+   "median ADD-S (cm)": 3.5779526613016546,
+   "ADD-S<10cm (%)": 93.84615384615384,
+   "groups (\u22652 obj.)": 23,
+   "group purity (%)": 32.075471698113205,
+   "time/pair (s)": 0.2582513508251276
+  },
+  {
+   "method": "Ours, GT pose",
+   "GT moved": 383,
+   "GT moved \u226510cm": 236,
+   "pred. moved": 425,
+   "TP": 152,
+   "precision (%)": 35.76470588235294,
+   "recall (%)": 39.68668407310705,
+   "recall \u226510cm (%)": 58.898305084745765,
+   "F1 \u226510cm (%)": 44.504829009868665,
+   "FP: static": 175,
+   "FP: wrong instance": 35,
+   "FP: other": 63,
+   "median ADD (cm)": 4.76166588806573,
+   "median ADD-S (cm)": 2.82687253414728,
+   "ADD-S<10cm (%)": 97.36842105263158,
+   "groups (\u22652 obj.)": 31,
+   "group purity (%)": 25.333333333333336,
+   "time/pair (s)": 0.35211798163046176
+  },
+  {
+   "method": "Ours, no groups",
+   "GT moved": 383,
+   "GT moved \u226510cm": 236,
+   "pred. moved": 327,
+   "TP": 133,
+   "precision (%)": 40.67278287461774,
+   "recall (%)": 34.72584856396867,
+   "recall \u226510cm (%)": 53.389830508474574,
+   "F1 \u226510cm (%)": 46.17164898746384,
+   "FP: static": 106,
+   "FP: wrong instance": 31,
+   "FP: other": 57,
+   "median ADD (cm)": 6.052327223164379,
+   "median ADD-S (cm)": 3.5358508890628295,
+   "ADD-S<10cm (%)": 94.73684210526315,
+   "groups (\u22652 obj.)": 0,
+   "group purity (%)": NaN,
+   "time/pair (s)": 0.275564767284662
+  },
+  {
+   "method": "Ours, no static check",
+   "GT moved": 383,
+   "GT moved \u226510cm": 236,
+   "pred. moved": 242,
+   "TP": 89,
+   "precision (%)": 36.77685950413223,
+   "recall (%)": 23.237597911227155,
+   "recall \u226510cm (%)": 36.86440677966102,
+   "F1 \u226510cm (%)": 36.82058110228733,
+   "FP: static": 75,
+   "FP: wrong instance": 25,
+   "FP: other": 53,
+   "median ADD (cm)": 6.55758108913256,
+   "median ADD-S (cm)": 3.6674986182252303,
+   "ADD-S<10cm (%)": 92.13483146067416,
+   "groups (\u22652 obj.)": 23,
+   "group purity (%)": 32.075471698113205,
+   "time/pair (s)": 0.1463485360642873
+  },
+  {
+   "method": "Nearest centroid",
+   "GT moved": 383,
+   "GT moved \u226510cm": 236,
+   "pred. moved": 517,
+   "TP": 122,
+   "precision (%)": 23.597678916827853,
+   "recall (%)": 31.85378590078329,
+   "recall \u226510cm (%)": 49.152542372881356,
+   "F1 \u226510cm (%)": 31.886800955342256,
+   "FP: static": 296,
+   "FP: wrong instance": 29,
+   "FP: other": 70,
+   "median ADD (cm)": 20.01518467795407,
+   "median ADD-S (cm)": 7.444114380033115,
+   "ADD-S<10cm (%)": 68.0327868852459,
+   "groups (\u22652 obj.)": 0,
+   "group purity (%)": NaN,
+   "time/pair (s)": 0.003153395323642855
+  }
+ ],
+ "pose_ok": [
+  {
+   "method": "Ours (Step 4)",
+   "GT moved": 352,
+   "GT moved \u226510cm": 216,
+   "pred. moved": 300,
+   "TP": 126,
+   "precision (%)": 42.0,
+   "recall (%)": 35.79545454545455,
+   "recall \u226510cm (%)": 55.55555555555556,
+   "F1 \u226510cm (%)": 47.83599088838269,
+   "FP: static": 101,
+   "FP: wrong instance": 28,
+   "FP: other": 45,
+   "median ADD (cm)": 6.17011714489964,
+   "median ADD-S (cm)": 3.52078378701789,
+   "ADD-S<10cm (%)": 95.23809523809523
+  },
+  {
+   "method": "Ours, GT pose",
+   "GT moved": 383,
+   "GT moved \u226510cm": 236,
+   "pred. moved": 425,
+   "TP": 152,
+   "precision (%)": 35.76470588235294,
+   "recall (%)": 39.68668407310705,
+   "recall \u226510cm (%)": 58.898305084745765,
+   "F1 \u226510cm (%)": 44.504829009868665,
+   "FP: static": 175,
+   "FP: wrong instance": 35,
+   "FP: other": 63,
+   "median ADD (cm)": 4.76166588806573,
+   "median ADD-S (cm)": 2.82687253414728,
+   "ADD-S<10cm (%)": 97.36842105263158
+  },
+  {
+   "method": "Ours, no groups",
+   "GT moved": 352,
+   "GT moved \u226510cm": 216,
+   "pred. moved": 302,
+   "TP": 129,
+   "precision (%)": 42.71523178807947,
+   "recall (%)": 36.64772727272727,
+   "recall \u226510cm (%)": 56.48148148148148,
+   "F1 \u226510cm (%)": 48.64313531557149,
+   "FP: static": 102,
+   "FP: wrong instance": 26,
+   "FP: other": 45,
+   "median ADD (cm)": 5.85473749504348,
+   "median ADD-S (cm)": 3.50290748331901,
+   "ADD-S<10cm (%)": 96.12403100775194
+  },
+  {
+   "method": "Ours, no static check",
+   "GT moved": 352,
+   "GT moved \u226510cm": 216,
+   "pred. moved": 222,
+   "TP": 85,
+   "precision (%)": 38.288288288288285,
+   "recall (%)": 24.147727272727273,
+   "recall \u226510cm (%)": 38.425925925925924,
+   "F1 \u226510cm (%)": 38.35698363507856,
+   "FP: static": 72,
+   "FP: wrong instance": 24,
+   "FP: other": 41,
+   "median ADD (cm)": 6.43716420146254,
+   "median ADD-S (cm)": 3.5999997102676295,
+   "ADD-S<10cm (%)": 94.11764705882352
+  },
+  {
+   "method": "Nearest centroid",
+   "GT moved": 352,
+   "GT moved \u226510cm": 216,
+   "pred. moved": 475,
+   "TP": 117,
+   "precision (%)": 24.63157894736842,
+   "recall (%)": 33.23863636363637,
+   "recall \u226510cm (%)": 51.388888888888886,
+   "F1 \u226510cm (%)": 33.30128081849301,
+   "FP: static": 272,
+   "FP: wrong instance": 28,
+   "FP: other": 58,
+   "median ADD (cm)": 18.23054069610054,
+   "median ADD-S (cm)": 7.01396871719662,
+   "ADD-S<10cm (%)": 69.23076923076923
+  }
+ ],
+ "bins": [
+  {
+   "method": "Ours (Step 4)",
+   "GT displacement": "[0.0, 0.05)",
+   "n": 88,
+   "recall (%)": 0.0
+  },
+  {
+   "method": "Ours (Step 4)",
+   "GT displacement": "[0.05, 0.1)",
+   "n": 59,
+   "recall (%)": 10.16949152542373
+  },
+  {
+   "method": "Ours (Step 4)",
+   "GT displacement": "[0.1, 0.2)",
+   "n": 66,
+   "recall (%)": 56.060606060606055
+  },
+  {
+   "method": "Ours (Step 4)",
+   "GT displacement": "[0.2, 0.5)",
+   "n": 90,
+   "recall (%)": 50.0
+  },
+  {
+   "method": "Ours (Step 4)",
+   "GT displacement": "[0.5, 1.0)",
+   "n": 42,
+   "recall (%)": 45.23809523809524
+  },
+  {
+   "method": "Ours (Step 4)",
+   "GT displacement": "[1.0, inf)",
+   "n": 38,
+   "recall (%)": 60.526315789473685
+  },
+  {
+   "method": "Ours, GT pose",
+   "GT displacement": "[0.0, 0.05)",
+   "n": 88,
+   "recall (%)": 0.0
+  },
+  {
+   "method": "Ours, GT pose",
+   "GT displacement": "[0.05, 0.1)",
+   "n": 59,
+   "recall (%)": 22.033898305084744
+  },
+  {
+   "method": "Ours, GT pose",
+   "GT displacement": "[0.1, 0.2)",
+   "n": 66,
+   "recall (%)": 72.72727272727273
+  },
+  {
+   "method": "Ours, GT pose",
+   "GT displacement": "[0.2, 0.5)",
+   "n": 90,
+   "recall (%)": 51.11111111111111
+  },
+  {
+   "method": "Ours, GT pose",
+   "GT displacement": "[0.5, 1.0)",
+   "n": 42,
+   "recall (%)": 47.61904761904761
+  },
+  {
+   "method": "Ours, GT pose",
+   "GT displacement": "[1.0, inf)",
+   "n": 38,
+   "recall (%)": 65.78947368421053
+  },
+  {
+   "method": "Ours, no groups",
+   "GT displacement": "[0.0, 0.05)",
+   "n": 88,
+   "recall (%)": 0.0
+  },
+  {
+   "method": "Ours, no groups",
+   "GT displacement": "[0.05, 0.1)",
+   "n": 59,
+   "recall (%)": 11.864406779661017
+  },
+  {
+   "method": "Ours, no groups",
+   "GT displacement": "[0.1, 0.2)",
+   "n": 66,
+   "recall (%)": 56.060606060606055
+  },
+  {
+   "method": "Ours, no groups",
+   "GT displacement": "[0.2, 0.5)",
+   "n": 90,
+   "recall (%)": 51.11111111111111
+  },
+  {
+   "method": "Ours, no groups",
+   "GT displacement": "[0.5, 1.0)",
+   "n": 42,
+   "recall (%)": 47.61904761904761
+  },
+  {
+   "method": "Ours, no groups",
+   "GT displacement": "[1.0, inf)",
+   "n": 38,
+   "recall (%)": 60.526315789473685
+  },
+  {
+   "method": "Ours, no static check",
+   "GT displacement": "[0.0, 0.05)",
+   "n": 88,
+   "recall (%)": 0.0
+  },
+  {
+   "method": "Ours, no static check",
+   "GT displacement": "[0.05, 0.1)",
+   "n": 59,
+   "recall (%)": 3.389830508474576
+  },
+  {
+   "method": "Ours, no static check",
+   "GT displacement": "[0.1, 0.2)",
+   "n": 66,
+   "recall (%)": 19.696969696969695
+  },
+  {
+   "method": "Ours, no static check",
+   "GT displacement": "[0.2, 0.5)",
+   "n": 90,
+   "recall (%)": 35.55555555555556
+  },
+  {
+   "method": "Ours, no static check",
+   "GT displacement": "[0.5, 1.0)",
+   "n": 42,
+   "recall (%)": 45.23809523809524
+  },
+  {
+   "method": "Ours, no static check",
+   "GT displacement": "[1.0, inf)",
+   "n": 38,
+   "recall (%)": 60.526315789473685
+  },
+  {
+   "method": "Nearest centroid",
+   "GT displacement": "[0.0, 0.05)",
+   "n": 88,
+   "recall (%)": 1.1363636363636365
+  },
+  {
+   "method": "Nearest centroid",
+   "GT displacement": "[0.05, 0.1)",
+   "n": 59,
+   "recall (%)": 8.47457627118644
+  },
+  {
+   "method": "Nearest centroid",
+   "GT displacement": "[0.1, 0.2)",
+   "n": 66,
+   "recall (%)": 28.78787878787879
+  },
+  {
+   "method": "Nearest centroid",
+   "GT displacement": "[0.2, 0.5)",
+   "n": 90,
+   "recall (%)": 57.77777777777777
+  },
+  {
+   "method": "Nearest centroid",
+   "GT displacement": "[0.5, 1.0)",
+   "n": 42,
+   "recall (%)": 50.0
+  },
+  {
+   "method": "Nearest centroid",
+   "GT displacement": "[1.0, inf)",
+   "n": 38,
+   "recall (%)": 63.1578947368421
+  }
+ ],
+ "fate": [
+  {
+   "method": "Ours (Step 4)",
+   "found": 124.0,
+   "moved, wrong instance": 30.0,
+   "static (moved too little to see)": 33.0,
+   "static (identical object in its place)": 11.0,
+   "unmatched (to Step 5)": 31.0,
+   "no pose": 7.0
+  },
+  {
+   "method": "Ours, GT pose",
+   "found": 139.0,
+   "moved, wrong instance": 34.0,
+   "static (moved too little to see)": 27.0,
+   "static (identical object in its place)": 8.0,
+   "unmatched (to Step 5)": 28.0,
+   "no pose": 0.0
+  },
+  {
+   "method": "Ours, no groups",
+   "found": 126.0,
+   "moved, wrong instance": 29.0,
+   "static (moved too little to see)": 33.0,
+   "static (identical object in its place)": 11.0,
+   "unmatched (to Step 5)": 30.0,
+   "no pose": 7.0
+  },
+  {
+   "method": "Ours, no static check",
+   "found": 87.0,
+   "moved, wrong instance": 23.0,
+   "static (moved too little to see)": 70.0,
+   "static (identical object in its place)": 18.0,
+   "unmatched (to Step 5)": 31.0,
+   "no pose": 7.0
+  },
+  {
+   "method": "Nearest centroid",
+   "found": 116.0,
+   "moved, wrong instance": 28.0,
+   "static (moved too little to see)": 64.0,
+   "static (identical object in its place)": 17.0,
+   "unmatched (to Step 5)": 4.0,
+   "no pose": 7.0
+  }
+ ]
+}

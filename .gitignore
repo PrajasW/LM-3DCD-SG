@@ -5,6 +5,7 @@ data/*
 !data/pairs_dev.json
 !data/pairs_val_full.json
 !data/pairs_val_full_aligned.json
+!data/pairs_tune_moved.json
 
 # third-party code / weights / generated baseline inputs (fetched by baselines/setup_baselines.sh)
 baselines/sgaligner/
@@ -29,3 +30,12 @@ report/*.blg
 report/*.out
 report/figures/stats.json
 context.zip
+
+# Overleaf sync conflict file (scripts/overleaf_sync.py)
+report/main.conflict.tex
+
+# video lecture: rendered video (large; rebuilt by video/build.py). video/build/ is covered by build/ above.
+video/out/*.mp4
+
+# local snapshot of the Overleaf project (teammates' documents included); not part of the repo
+report/overleaf/

@@ -1,0 +1,23 @@
+Loading checkpoint in local path: /home2/prajas.wadekar/.cache/utonia/ckpt/utonia.pth ...
+Model params: 137.25M
+Loading checkpoint in local path: /home2/prajas.wadekar/.cache/utonia/ckpt/utonia_linear_prob_head_sc.pth ...
+[1/20] 095821f7-e2c2-2de1-9568-b9ce59920e29 N=27027 in=99693 S=789 stage 0.33s net 0.26s energy=0.998
+[2/20] 095821f9-e2c2-2de1-9707-8f735cd1c148 N=28251 in=105231 S=719 stage 0.31s net 0.26s energy=0.998
+[3/20] 095821fb-e2c2-2de1-94df-20f2cb423bcb N=27515 in=101092 S=816 stage 0.30s net 0.25s energy=0.998
+[4/20] 0988ea72-eb32-2e61-8344-99e2283c2728 N=61628 in=216443 S=2450 stage 0.58s net 0.45s energy=0.993
+[5/20] 0cac7532-8d6f-2d13-8cea-1e70d5ae4856 N=13813 in=48816 S=835 stage 0.20s net 0.17s energy=0.999
+[6/20] 0cac7534-8d6f-2d13-8de7-8a915ed90050 N=22623 in=78984 S=1245 stage 0.27s net 0.23s energy=0.997
+[7/20] 0cac7540-8d6f-2d13-8eee-36ba2a428e3f N=22431 in=82074 S=957 stage 0.27s net 0.23s energy=0.999
+[8/20] 0cac7582-8d6f-2d13-8d4b-e4041cb166c4 N=39098 in=145632 S=1474 stage 0.40s net 0.33s energy=0.995
+[9/20] 0cac7584-8d6f-2d13-8df8-c05e4307b418 N=63119 in=228834 S=2313 stage 0.63s net 0.51s energy=0.990
+[10/20] 0cac75b7-8d6f-2d13-8cb2-0b4e06913140 N=94692 in=346061 S=2974 stage 0.90s net 0.71s energy=0.985
+[11/20] 0cac75dc-8d6f-2d13-8d08-9c497bd6acdc N=59548 in=220511 S=1765 stage 0.61s net 0.49s energy=0.989
+[12/20] 0cac75de-8d6f-2d13-8e1a-b574569c3885 N=58603 in=215940 S=1917 stage 0.60s net 0.49s energy=0.990
+[13/20] 0cac75e8-8d6f-2d13-8fc4-acdbf00437c8 N=43793 in=163151 S=1615 stage 0.48s net 0.39s energy=0.994
+[14/20] 0cac75ea-8d6f-2d13-8e50-c5faf0159e32 N=46144 in=165062 S=1728 stage 0.48s net 0.40s energy=0.993
+[15/20] 0cac7619-8d6f-2d13-8f36-ac562ec9a4de N=18649 in=71642 S=407 stage 0.25s net 0.21s energy=0.999
+[16/20] 0cac761b-8d6f-2d13-8f16-23a7d73c54fe N=18201 in=69968 S=470 stage 0.25s net 0.21s energy=0.998
+[17/20] 0cac7676-8d6f-2d13-8f3a-d7bf7f03e721 N=52266 in=205317 S=1649 stage 0.56s net 0.45s energy=0.994
+[18/20] 10b1792a-3938-2467-8b4e-a93da27a0985 N=84866 in=343771 S=2032 stage 0.84s net 0.66s energy=0.991
+[19/20] 10b1792e-3938-2467-8bb3-172148ae5a67 N=55569 in=213657 S=1252 stage 0.60s net 0.48s energy=0.995
+[20/20] 10b1793e-3938-2467-8b92-f56541e7ef9e N=24155 in=93030 S=984 stage 0.28s net 0.23s energy=0.998

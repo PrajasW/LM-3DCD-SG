@@ -18,10 +18,16 @@ def load_pairs(path):
     return pairs
 
 
-def load_pair_scans(pair, root, ssg=None):
-    """Reference scan in its own frame and the rescan moved by the pair's random transform."""
+def load_pair_scans(pair, root, ssg=None, segment=None):
+    """Reference scan in its own frame and the rescan moved by the pair's random transform.
+
+    `segment(scan) -> scan` (optional) replaces the instance segmentation; it runs in each scan's own
+    gravity-aligned frame, as the robot would segment what it sees, before the random transform is applied.
+    """
     ref = load_scan(os.path.join(root, pair["ref"]), ssg)
     new = load_scan(os.path.join(root, pair["rescan"]), ssg)
+    if segment is not None:
+        ref, new = segment(ref), segment(new)
     new = replace(new, points=apply(pair["T_rand"], new.points))
     return ref, new
 

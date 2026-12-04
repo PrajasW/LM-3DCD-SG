@@ -1,0 +1,6 @@
+# Step-4 tuning set: 40 3RScan *train* rooms (data/3RScan_train). The 6-room dev set (dev.yaml) has only 53 annotated
+# moves, too few to choose the Step-4 thresholds; the validation pairs are never used for tuning.
+base: default.yaml
+data:
+  root: data/3RScan_train
+  pairs: data/pairs_tune_moved.json

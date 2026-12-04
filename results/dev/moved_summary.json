@@ -1,0 +1,300 @@
+{
+ "all": [
+  {
+   "method": "Ours (Step 4)",
+   "GT moved": 53,
+   "GT moved \u226510cm": 29,
+   "pred. moved": 25,
+   "TP": 14,
+   "precision (%)": 56.0,
+   "recall (%)": 26.41509433962264,
+   "recall \u226510cm (%)": 48.275862068965516,
+   "F1 \u226510cm (%)": 51.85185185185185,
+   "FP: static": 3,
+   "FP: wrong instance": 4,
+   "FP: other": 4,
+   "median ADD (cm)": 5.0923169269555455,
+   "median ADD-S (cm)": 2.8077901713823,
+   "ADD-S<10cm (%)": 92.85714285714286,
+   "groups (\u22652 obj.)": 3,
+   "group purity (%)": 50.0,
+   "time/pair (s)": 0.048707927479163214
+  },
+  {
+   "method": "Ours, GT pose",
+   "GT moved": 53,
+   "GT moved \u226510cm": 29,
+   "pred. moved": 32,
+   "TP": 17,
+   "precision (%)": 53.125,
+   "recall (%)": 32.075471698113205,
+   "recall \u226510cm (%)": 58.62068965517241,
+   "F1 \u226510cm (%)": 55.73770491803278,
+   "FP: static": 7,
+   "FP: wrong instance": 4,
+   "FP: other": 4,
+   "median ADD (cm)": 3.15645999201461,
+   "median ADD-S (cm)": 2.1330909230653496,
+   "ADD-S<10cm (%)": 94.11764705882352,
+   "groups (\u22652 obj.)": 3,
+   "group purity (%)": 50.0,
+   "time/pair (s)": 0.05958356098695188
+  },
+  {
+   "method": "Ours, no groups",
+   "GT moved": 53,
+   "GT moved \u226510cm": 29,
+   "pred. moved": 25,
+   "TP": 14,
+   "precision (%)": 56.0,
+   "recall (%)": 26.41509433962264,
+   "recall \u226510cm (%)": 48.275862068965516,
+   "F1 \u226510cm (%)": 51.85185185185185,
+   "FP: static": 3,
+   "FP: wrong instance": 4,
+   "FP: other": 4,
+   "median ADD (cm)": 4.380949962620565,
+   "median ADD-S (cm)": 2.761836940764185,
+   "ADD-S<10cm (%)": 92.85714285714286,
+   "groups (\u22652 obj.)": 0,
+   "group purity (%)": NaN,
+   "time/pair (s)": 0.05631707954269443
+  },
+  {
+   "method": "Nearest centroid",
+   "GT moved": 53,
+   "GT moved \u226510cm": 29,
+   "pred. moved": 47,
+   "TP": 19,
+   "precision (%)": 40.42553191489362,
+   "recall (%)": 35.84905660377358,
+   "recall \u226510cm (%)": 62.06896551724138,
+   "F1 \u226510cm (%)": 48.96206156048676,
+   "FP: static": 23,
+   "FP: wrong instance": 2,
+   "FP: other": 3,
+   "median ADD (cm)": 20.458991354105947,
+   "median ADD-S (cm)": 7.9436283249834805,
+   "ADD-S<10cm (%)": 57.89473684210527,
+   "groups (\u22652 obj.)": 0,
+   "group purity (%)": NaN,
+   "time/pair (s)": 0.0012743435554985266
+  }
+ ],
+ "pose_ok": [
+  {
+   "method": "Ours (Step 4)",
+   "GT moved": 43,
+   "GT moved \u226510cm": 24,
+   "pred. moved": 25,
+   "TP": 14,
+   "precision (%)": 56.0,
+   "recall (%)": 32.55813953488372,
+   "recall \u226510cm (%)": 58.333333333333336,
+   "F1 \u226510cm (%)": 57.142857142857146,
+   "FP: static": 3,
+   "FP: wrong instance": 4,
+   "FP: other": 4,
+   "median ADD (cm)": 5.0923169269555455,
+   "median ADD-S (cm)": 2.8077901713823,
+   "ADD-S<10cm (%)": 92.85714285714286
+  },
+  {
+   "method": "Ours, GT pose",
+   "GT moved": 53,
+   "GT moved \u226510cm": 29,
+   "pred. moved": 32,
+   "TP": 17,
+   "precision (%)": 53.125,
+   "recall (%)": 32.075471698113205,
+   "recall \u226510cm (%)": 58.62068965517241,
+   "F1 \u226510cm (%)": 55.73770491803278,
+   "FP: static": 7,
+   "FP: wrong instance": 4,
+   "FP: other": 4,
+   "median ADD (cm)": 3.15645999201461,
+   "median ADD-S (cm)": 2.1330909230653496,
+   "ADD-S<10cm (%)": 94.11764705882352
+  },
+  {
+   "method": "Ours, no groups",
+   "GT moved": 43,
+   "GT moved \u226510cm": 24,
+   "pred. moved": 25,
+   "TP": 14,
+   "precision (%)": 56.0,
+   "recall (%)": 32.55813953488372,
+   "recall \u226510cm (%)": 58.333333333333336,
+   "F1 \u226510cm (%)": 57.142857142857146,
+   "FP: static": 3,
+   "FP: wrong instance": 4,
+   "FP: other": 4,
+   "median ADD (cm)": 4.380949962620565,
+   "median ADD-S (cm)": 2.761836940764185,
+   "ADD-S<10cm (%)": 92.85714285714286
+  },
+  {
+   "method": "Nearest centroid",
+   "GT moved": 43,
+   "GT moved \u226510cm": 24,
+   "pred. moved": 47,
+   "TP": 19,
+   "precision (%)": 40.42553191489362,
+   "recall (%)": 44.18604651162791,
+   "recall \u226510cm (%)": 75.0,
+   "F1 \u226510cm (%)": 52.53456221198157,
+   "FP: static": 23,
+   "FP: wrong instance": 2,
+   "FP: other": 3,
+   "median ADD (cm)": 20.458991354105947,
+   "median ADD-S (cm)": 7.9436283249834805,
+   "ADD-S<10cm (%)": 57.89473684210527
+  }
+ ],
+ "bins": [
+  {
+   "method": "Ours (Step 4)",
+   "GT displacement": "[0.0, 0.05)",
+   "n": 19,
+   "recall (%)": 0.0
+  },
+  {
+   "method": "Ours (Step 4)",
+   "GT displacement": "[0.05, 0.1)",
+   "n": 5,
+   "recall (%)": 0.0
+  },
+  {
+   "method": "Ours (Step 4)",
+   "GT displacement": "[0.1, 0.2)",
+   "n": 4,
+   "recall (%)": 0.0
+  },
+  {
+   "method": "Ours (Step 4)",
+   "GT displacement": "[0.2, 0.5)",
+   "n": 9,
+   "recall (%)": 88.88888888888889
+  },
+  {
+   "method": "Ours (Step 4)",
+   "GT displacement": "[0.5, 1.0)",
+   "n": 7,
+   "recall (%)": 28.57142857142857
+  },
+  {
+   "method": "Ours (Step 4)",
+   "GT displacement": "[1.0, inf)",
+   "n": 9,
+   "recall (%)": 44.44444444444444
+  },
+  {
+   "method": "Ours, GT pose",
+   "GT displacement": "[0.0, 0.05)",
+   "n": 19,
+   "recall (%)": 0.0
+  },
+  {
+   "method": "Ours, GT pose",
+   "GT displacement": "[0.05, 0.1)",
+   "n": 5,
+   "recall (%)": 0.0
+  },
+  {
+   "method": "Ours, GT pose",
+   "GT displacement": "[0.1, 0.2)",
+   "n": 4,
+   "recall (%)": 0.0
+  },
+  {
+   "method": "Ours, GT pose",
+   "GT displacement": "[0.2, 0.5)",
+   "n": 9,
+   "recall (%)": 88.88888888888889
+  },
+  {
+   "method": "Ours, GT pose",
+   "GT displacement": "[0.5, 1.0)",
+   "n": 7,
+   "recall (%)": 71.42857142857143
+  },
+  {
+   "method": "Ours, GT pose",
+   "GT displacement": "[1.0, inf)",
+   "n": 9,
+   "recall (%)": 44.44444444444444
+  },
+  {
+   "method": "Ours, no groups",
+   "GT displacement": "[0.0, 0.05)",
+   "n": 19,
+   "recall (%)": 0.0
+  },
+  {
+   "method": "Ours, no groups",
+   "GT displacement": "[0.05, 0.1)",
+   "n": 5,
+   "recall (%)": 0.0
+  },
+  {
+   "method": "Ours, no groups",
+   "GT displacement": "[0.1, 0.2)",
+   "n": 4,
+   "recall (%)": 0.0
+  },
+  {
+   "method": "Ours, no groups",
+   "GT displacement": "[0.2, 0.5)",
+   "n": 9,
+   "recall (%)": 88.88888888888889
+  },
+  {
+   "method": "Ours, no groups",
+   "GT displacement": "[0.5, 1.0)",
+   "n": 7,
+   "recall (%)": 28.57142857142857
+  },
+  {
+   "method": "Ours, no groups",
+   "GT displacement": "[1.0, inf)",
+   "n": 9,
+   "recall (%)": 44.44444444444444
+  },
+  {
+   "method": "Nearest centroid",
+   "GT displacement": "[0.0, 0.05)",
+   "n": 19,
+   "recall (%)": 5.263157894736842
+  },
+  {
+   "method": "Nearest centroid",
+   "GT displacement": "[0.05, 0.1)",
+   "n": 5,
+   "recall (%)": 0.0
+  },
+  {
+   "method": "Nearest centroid",
+   "GT displacement": "[0.1, 0.2)",
+   "n": 4,
+   "recall (%)": 0.0
+  },
+  {
+   "method": "Nearest centroid",
+   "GT displacement": "[0.2, 0.5)",
+   "n": 9,
+   "recall (%)": 88.88888888888889
+  },
+  {
+   "method": "Nearest centroid",
+   "GT displacement": "[0.5, 1.0)",
+   "n": 7,
+   "recall (%)": 42.857142857142854
+  },
+  {
+   "method": "Nearest centroid",
+   "GT displacement": "[1.0, inf)",
+   "n": 9,
+   "recall (%)": 77.77777777777779
+  }
+ ]
+}

@@ -1,4 +1,4 @@
-"""Download a few 3RScan validation rooms (reference + rescans) from the Hugging Face mirror.
+"""Download a few 3RScan rooms (validation by default) (reference + rescans) from the Hugging Face mirror.
 
 Only the files needed for Phase 1 are fetched: annotated instance PLY, semseg labels and segment json.
 Pass --with-mesh / --with-sequence to also fetch meshes / RGB-D sequences (needed by some baselines and Phase 2).
@@ -20,7 +20,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--meta", default="data/meta")
     ap.add_argument("--out", default="data/3RScan")
-    ap.add_argument("--rooms", type=int, default=4, help="number of validation rooms")
+    ap.add_argument("--rooms", type=int, default=4, help="number of rooms")
+    ap.add_argument("--split", default="validation", choices=["train", "validation"])
     ap.add_argument("--min-rescans", type=int, default=2)
     ap.add_argument("--ref", nargs="*", help="explicit reference scan ids (overrides --rooms)")
     ap.add_argument("--with-mesh", action="store_true")
@@ -32,7 +33,7 @@ def main():
         refs = args.ref
     else:
         refs = sorted(r for r, e in meta.references.items()
-                      if e["type"] == "validation" and len(e["scans"]) >= args.min_rescans)[: args.rooms]
+                      if e["type"] == args.split and len(e["scans"]) >= args.min_rescans)[: args.rooms]
 
     files = list(FILES)
     if args.with_mesh:

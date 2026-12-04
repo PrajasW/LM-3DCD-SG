@@ -1,0 +1,14 @@
+# Ours + Concerto (Zhang et al., NeurIPS 2025; large model; scripts/setup_encoders.sh, scripts/encoders.py).
+# Chosen 2026-12-03 on train rooms only (tune_moved: 40 rooms, 78 pairs), before any validation run, by the same rule
+# as for Utonia ("highest succ@20cm/20deg, then AP@50, then the cheaper input"):
+#   results/tune_seg/grid_concerto.csv:    vertices only, feat 0.90 / 10 cm -> 88.5% (69/78), AP@50 5.4
+#   results/tune_seg/grid_concerto_d2.csv: 2 cm face sampling, best feat 0.85 / 5 cm -> 87.2%
+# Other grouping parameters as in default.yaml (not tuned, same for every encoder).
+base: ../full_val.yaml
+segmentation:
+  encoder: concerto
+  pred_dir: data/pred_seg/concerto
+  spacing: 0.0
+  grouping:
+    feat_thresh: 0.9
+    adjacency_radius: 0.1

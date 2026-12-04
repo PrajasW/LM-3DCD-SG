@@ -29,3 +29,14 @@ def static_set_scores(static_pairs, gt_static_ids):
     p = correct / len(static_pairs) if static_pairs else 0.0
     r = correct / len(gt_static_ids) if gt_static_ids else 0.0
     return p, r
+
+
+def runtime_accounting(seg_map, seg_new, graph_map, graph_new, steps):
+    """Per-pair and online runtime of our method (seconds).
+
+    per pair: segment both scans + build both scene graphs + Steps 1-3, the same accounting as the FPFH baselines,
+    which recompute both clouds' features for every pair. online: the map was segmented and its graph built once
+    when it was made, so only the new scan is processed. With given (ground-truth) segments, seg_* are 0.
+    """
+    return {"time_pair_s": seg_map + seg_new + graph_map + graph_new + steps,
+            "time_online_s": seg_new + graph_new + steps}

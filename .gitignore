@@ -36,7 +36,6 @@ report/main.conflict.tex
 
 # video lecture: rendered video (large; rebuilt by video/build.py). video/build/ is covered by build/ above.
 video/out/*.mp4
-!video/out/lecture.mp4
 
 # local snapshot of the Overleaf project (teammates' documents included); not part of the repo
 report/overleaf/

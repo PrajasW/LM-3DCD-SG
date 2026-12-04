@@ -1,0 +1,2165 @@
+WEBVTT
+
+00:00.450 --> 00:01.973
+Hello, and welcome.
+
+00:01.993 --> 00:06.783
+In this lecture I will walk you through CLANKER,
+a project about robots that come back to
+
+00:06.803 --> 00:09.033
+a room they have seen before.
+
+00:09.053 --> 00:13.634
+CLANKER does two things, and it does
+them without training any neural network.
+
+00:13.654 --> 00:19.800
+It finds where the robot is in its old map, and it
+tells which objects have moved since the last visit.
+
+00:19.820 --> 00:23.945
+This work was done by Ch Shreyash,
+Farzana S and Prajas Wadekar,
+
+00:23.965 --> 00:29.730
+at IIIT Hyderabad, as a project
+for the Mobile Robotics course.
+
+00:29.750 --> 00:31.900
+Here is our plan for today.
+
+00:31.920 --> 00:37.100
+First, I will set up the problem, so that
+you know exactly what we are trying to solve.
+
+00:37.120 --> 00:43.707
+Then some background: scene graphs, rigid transforms,
+the classic RANSAC recipe, cliques, and ICP.
+
+00:43.727 --> 00:46.867
+Nothing is assumed; we build it up together.
+
+00:46.887 --> 00:50.200
+Then the one key idea that the whole method rests on.
+
+00:50.220 --> 00:54.267
+Then the method itself, step
+by step, on a real example.
+
+00:54.287 --> 01:00.500
+Then how to get the objects automatically, with
+a frozen neural network instead of human labels.
+
+01:00.520 --> 01:02.165
+Then the experiments.
+
+01:02.185 --> 01:07.300
+For every result, we will stop and ask:
+what can we actually conclude from this?
+
+01:07.320 --> 01:11.222
+And we finish with failures,
+limitations and a short recap.
+
+01:11.242 --> 01:17.263
+If a word is new to you, do not worry:
+each one is explained when we get to it.
+
+01:17.283 --> 01:18.984
+Imagine a home robot.
+
+01:19.004 --> 01:22.911
+Some time ago it scanned this
+room and built a 3D map of it.
+
+01:22.931 --> 01:24.874
+Here you see the map from above.
+
+01:24.894 --> 01:29.849
+The grey points are the floor and the
+walls, and each coloured blob is an object:
+
+01:29.869 --> 01:32.633
+a couch, a desk, a table, a chair.
+
+01:32.653 --> 01:35.807
+Today the robot comes back and scans the room again.
+
+01:35.827 --> 01:37.817
+But it has no idea where it is.
+
+01:37.837 --> 01:43.035
+There is no GPS indoors, and its odometry
+from the last visit is long gone.
+
+01:43.055 --> 01:49.133
+So the new scan lives in its own coordinate
+frame, rotated and shifted by an unknown amount.
+
+01:49.153 --> 01:57.167
+If we knew the right rigid transform, we could
+move the new scan onto the old map, like this.
+
+01:57.187 --> 01:59.423
+And now something interesting shows up.
+
+01:59.443 --> 02:02.849
+Most objects land right on top of their old selves.
+
+02:02.869 --> 02:06.284
+But a few do not: they were
+moved between the two visits.
+
+02:06.304 --> 02:12.430
+Here, a couch, a table, two chairs and
+a door, shown in red, are in new places.
+
+02:12.450 --> 02:14.766
+So the robot faces two questions.
+
+02:14.786 --> 02:16.720
+The first is: where am I?
+
+02:16.740 --> 02:18.733
+We call this relocalization.
+
+02:18.753 --> 02:24.833
+We want the rigid transform that maps the new scan
+into the old map, and we have no initial guess.
+
+02:24.853 --> 02:27.314
+The second question is: what moved?
+
+02:27.334 --> 02:29.217
+We call this change detection.
+
+02:29.237 --> 02:33.223
+For every object in the map, we want
+to know whether it stayed or moved,
+
+02:33.243 --> 02:35.633
+and if it moved, where it went.
+
+02:35.653 --> 02:38.675
+Notice how the two questions depend on each other.
+
+02:38.695 --> 02:43.047
+To find the pose, you would like to
+use only the objects that did not move.
+
+02:43.067 --> 02:47.265
+But to know which objects did not move,
+you would like to know the pose first.
+
+02:47.285 --> 02:52.067
+It is a chicken-and-egg problem, and the
+heart of this lecture is how we break it.
+
+02:52.087 --> 02:53.466
+Why does it matter?
+
+02:53.486 --> 02:58.409
+A robot that lives in a home for months
+revisits the same rooms again and again.
+
+02:58.430 --> 03:02.313
+If it can relocalize and then
+update only the objects that moved,
+
+03:02.333 --> 03:09.497
+it can keep one map alive for a long time,
+instead of rebuilding it from scratch every day.
+
+03:09.517 --> 03:11.185
+Let us start with the data.
+
+03:11.205 --> 03:15.970
+A 3D scan is a large set of points,
+in our case the vertices of a mesh,
+
+03:15.990 --> 03:19.561
+captured by a depth camera carried around the room.
+
+03:19.581 --> 03:23.807
+Our scans come from 3RScan, a
+dataset of real indoor rooms,
+
+03:23.827 --> 03:30.633
+each scanned several times over a period of
+months, so the rooms really did change in between.
+
+03:30.653 --> 03:32.754
+Raw points are hard to reason about.
+
+03:32.774 --> 03:36.625
+So we summarise each scan as
+an object-level scene graph.
+
+03:36.645 --> 03:40.430
+Every object becomes a node, with
+its class, like chair or table,
+
+03:40.450 --> 03:42.917
+its points, its centre and its size.
+
+03:42.937 --> 03:48.128
+Edges can describe relations between
+objects, such as standing on, or close by.
+
+03:48.148 --> 03:54.033
+The 3DSSG dataset provides such
+graphs for every scan in 3RScan.
+
+03:54.053 --> 03:55.650
+The big win is size.
+
+03:55.670 --> 04:02.411
+Our scans have about 48 thousand points on average,
+but a room becomes only a few dozen objects:
+
+04:02.431 --> 04:07.563
+an annotated map has about 28 objects on average.
+
+04:07.583 --> 04:09.502
+Next, rigid transforms.
+
+04:09.522 --> 04:13.496
+Moving a rigid scan means rotating
+it and then translating it.
+
+04:13.516 --> 04:19.739
+Three numbers describe the rotation and three
+the translation: six degrees of freedom in total.
+
+04:19.759 --> 04:27.100
+We write the transform as a four by four matrix T,
+and the set of all such transforms is called SE(3).
+
+04:27.120 --> 04:29.416
+How do we judge an estimated pose?
+
+04:29.436 --> 04:31.331
+We compare it with the true one.
+
+04:31.351 --> 04:37.062
+The rotation error, RRE, is the angle
+of the rotation that is still left over.
+
+04:37.082 --> 04:43.667
+The translation error, RTE, is the distance
+between the estimated and the true translation.
+
+04:43.687 --> 04:47.118
+A visit counts as relocalized
+if both errors are small.
+
+04:47.138 --> 04:51.353
+We use the two standard thresholds
+of the 3RScan benchmark:
+
+04:51.373 --> 04:56.684
+10 cm and 10°, and the looser 20 cm and 20°.
+
+04:56.704 --> 05:01.300
+If a method returns no pose at
+all, that also counts as a failure.
+
+05:01.320 --> 05:06.957
+Some papers also report registration recall,
+RR: the share of visits whose points end up
+
+05:06.977 --> 05:12.677
+within 20 cm of their true positions,
+measured as a root-mean-square error.
+
+05:12.697 --> 05:17.797
+We report it too, so that our
+numbers are comparable with theirs.
+
+05:17.817 --> 05:20.475
+How is relocalization usually solved?
+
+05:20.495 --> 05:23.557
+The classic recipe is dense registration.
+
+05:23.577 --> 05:27.656
+First, compute a local descriptor
+at many points of both scans.
+
+05:27.676 --> 05:33.504
+A popular choice is FPFH, which summarises
+the shape of the surface around a point.
+
+05:33.524 --> 05:36.070
+Then match points with similar descriptors.
+
+05:36.090 --> 05:38.786
+Here are such matches between two point sets.
+
+05:38.806 --> 05:42.833
+Many are right, shown in blue,
+but many are wrong, shown in red.
+
+05:42.853 --> 05:45.977
+To survive the wrong matches, we use RANSAC.
+
+05:45.997 --> 05:49.417
+Pick three matches at random,
+compute the transform they imply,
+
+05:49.437 --> 05:52.746
+and count how many of the other matches agree with it.
+
+05:52.766 --> 05:58.367
+Repeat this many times, and keep the
+transform with the most supporters.
+
+05:58.387 --> 06:02.112
+That is the whole trick: wrong
+matches rarely agree with each other,
+
+06:02.132 --> 06:05.687
+so the largest group of agreeing
+matches is usually right.
+
+06:05.707 --> 06:11.315
+TEASER++ is a more recent alternative
+that finds the agreeing set with a robust,
+
+06:11.335 --> 06:14.636
+certifiable solver instead of random sampling.
+
+06:14.656 --> 06:16.926
+Keep this idea of agreement in mind.
+
+06:16.946 --> 06:19.100
+It comes back in our method.
+
+06:19.120 --> 06:25.163
+Finally, a rough pose is usually polished with
+ICP, the iterative closest point algorithm.
+
+06:25.183 --> 06:28.894
+It pairs every point with its
+nearest neighbour in the other scan,
+
+06:28.914 --> 06:33.344
+solves for the best small correction,
+and repeats until nothing changes.
+
+06:33.364 --> 06:37.331
+ICP is very precise, but it
+needs a good starting pose.
+
+06:37.351 --> 06:40.697
+From a bad start, it gets stuck.
+
+06:40.717 --> 06:45.967
+A second family of methods works directly
+on scene graphs and learns to align them.
+
+06:45.987 --> 06:51.802
+SGAligner, for example, trains a neural network
+to describe every object from its points,
+
+06:51.822 --> 06:54.298
+its relations and its attributes.
+
+06:54.318 --> 07:00.600
+It matches objects whose descriptions are similar, and
+then registers the scans using the matched objects.
+
+07:00.620 --> 07:05.933
+SG-PGM treats the matching as a
+graph matching problem, also learned.
+
+07:05.953 --> 07:08.746
+These methods are clever, but notice two things.
+
+07:08.766 --> 07:10.375
+They need training data.
+
+07:10.395 --> 07:14.586
+And they are trained and tested on
+overlapping parts of one single scan,
+
+07:14.606 --> 07:18.826
+where nothing has moved and the
+parts are roughly aligned already.
+
+07:18.846 --> 07:25.080
+A real revisit is different: objects have moved,
+and the new scan can come in any orientation.
+
+07:25.100 --> 07:28.067
+We will see in the results what that does to them.
+
+07:28.087 --> 07:32.871
+Also, both dense registration and the
+learned aligners give you only a pose.
+
+07:32.891 --> 07:35.884
+Moved objects are treated as noise to be ignored.
+
+07:35.904 --> 07:39.097
+Nobody tells you what moved.
+
+07:39.117 --> 07:41.993
+One more tool before the key idea: cliques.
+
+07:42.013 --> 07:45.135
+A graph is a set of nodes, connected by edges.
+
+07:45.155 --> 07:50.400
+A clique is a group of nodes in which every
+node is connected to every other node.
+
+07:50.420 --> 07:53.284
+The maximum clique is the largest such group.
+
+07:53.304 --> 07:56.082
+Here, these five nodes form the maximum clique.
+
+07:56.102 --> 07:59.767
+Pick any two of them, and you
+will find an edge between them.
+
+07:59.787 --> 08:05.032
+Finding the maximum clique is hard in general,
+but our graphs are small enough that an exact
+
+08:05.052 --> 08:07.186
+search takes only milliseconds.
+
+08:07.206 --> 08:08.965
+Hold on to this picture.
+
+08:08.985 --> 08:16.163
+In a minute, the nodes will be object matches, and an
+edge will mean that two matches agree with each other.
+
+08:16.183 --> 08:18.828
+Here is the key idea of the whole project.
+
+08:18.848 --> 08:21.925
+Take two objects in the map,
+say the desk and the cabinet,
+
+08:21.945 --> 08:25.133
+and measure the distance between their centres.
+
+08:25.153 --> 08:27.958
+Now look at the same two objects in the new scan.
+
+08:27.978 --> 08:32.145
+The scan is rotated and shifted,
+so every coordinate has changed.
+
+08:32.165 --> 08:36.116
+But if neither object moved, the
+distance between them stays the same,
+
+08:36.136 --> 08:39.049
+up to a few centimetres of measurement noise.
+
+08:39.069 --> 08:43.000
+Rotations and translations do not change distances.
+
+08:43.020 --> 08:45.917
+Now take an object that was moved, like the couch.
+
+08:45.937 --> 08:48.566
+Its distances to the other objects change.
+
+08:48.586 --> 08:53.900
+So distances let us tell static objects
+from moved ones, without knowing the pose.
+
+08:53.920 --> 08:59.988
+That is the invariant: objects that did not move
+keep their mutual distances, whatever the frame.
+
+09:00.008 --> 09:02.239
+And it breaks the chicken-and-egg problem.
+
+09:02.259 --> 09:05.647
+We can find the static objects
+first, by checking distances,
+
+09:05.667 --> 09:08.667
+and only then compute the pose from them.
+
+09:08.687 --> 09:10.041
+There is a bonus.
+
+09:10.061 --> 09:14.142
+Objects that moved together, say a
+table carried along with its chairs,
+
+09:14.162 --> 09:16.832
+also keep their distances to each other.
+
+09:16.852 --> 09:21.263
+So the same test can find groups that moved together.
+
+09:21.283 --> 09:23.682
+Here is the whole method on one slide.
+
+09:23.702 --> 09:26.167
+We will go through it stage by stage.
+
+09:26.187 --> 09:28.893
+First, both scans are cut into objects.
+
+09:28.913 --> 09:32.385
+Either we take the annotation
+that comes with the dataset,
+
+09:32.405 --> 09:37.767
+or, as we will see later, we predict the
+objects with a frozen neural network.
+
+09:37.787 --> 09:43.133
+Second, each object gets a small description
+that does not depend on the frame.
+
+09:43.153 --> 09:48.300
+Third, we propose candidate matches
+between map objects and visit objects.
+
+09:48.320 --> 09:53.237
+Fourth, among all candidates, we find
+the largest set that agrees on distances.
+
+09:53.257 --> 09:55.267
+That is the static set.
+
+09:55.287 --> 10:01.033
+Fifth, from the static set we compute the pose,
+or we decline if the evidence is too weak.
+
+10:01.053 --> 10:08.030
+And sixth, with the pose in hand, we test the
+remaining objects to find the ones that moved.
+
+10:08.050 --> 10:10.742
+Let us start with the description of an object.
+
+10:10.762 --> 10:14.587
+We cannot use its coordinates,
+because those depend on the frame.
+
+10:14.607 --> 10:20.633
+So we use properties that do not: its class,
+its size, and how high it sits above the floor.
+
+10:20.653 --> 10:22.346
+First we find the floor.
+
+10:22.366 --> 10:26.205
+We fit a plane to the floor points,
+which gives us the up direction.
+
+10:26.225 --> 10:30.600
+The height of an object is the height
+of its centre above that plane.
+
+10:30.620 --> 10:33.136
+For the size, we measure three extents.
+
+10:33.156 --> 10:36.448
+The vertical one is measured along the up direction.
+
+10:36.468 --> 10:42.289
+The two horizontal ones come from the smallest
+rectangle that fits around the object's footprint.
+
+10:42.309 --> 10:49.200
+We use the 2nd and 98th percentiles of the points,
+so that a few stray points do not inflate the box.
+
+10:49.220 --> 10:53.968
+Why the smallest rectangle, and not
+the usual principal axes of the points?
+
+10:53.988 --> 10:58.849
+For a square table, the principal axes
+are unstable: they can point anywhere.
+
+10:58.869 --> 11:02.567
+The smallest rectangle is the same in both visits.
+
+11:02.587 --> 11:08.673
+We also keep a radius, half the diagonal of the
+box, which says roughly how big the object is.
+
+11:08.693 --> 11:11.963
+We will need it for tolerances.
+
+11:11.983 --> 11:13.794
+Now, candidate matches.
+
+11:13.814 --> 11:19.240
+For a map object a and a visit object b of
+the same class, we compute a cost, kappa.
+
+11:19.260 --> 11:23.143
+It adds up the differences of the
+logarithms of the three extents,
+
+11:23.163 --> 11:27.867
+plus the difference in height,
+divided by a scale of 30 centimetres.
+
+11:27.887 --> 11:31.178
+The logarithm makes the size comparison relative.
+
+11:31.198 --> 11:36.867
+A difference of 10 cm matters a lot for
+a cup, and very little for a wardrobe.
+
+11:36.887 --> 11:40.332
+A pair becomes a candidate if
+its cost is below a threshold,
+
+11:40.352 --> 11:45.101
+and if it is among the three cheapest
+options for either of the two objects.
+
+11:45.121 --> 11:47.967
+Here are the candidates for our example room.
+
+11:47.987 --> 11:49.599
+Notice the two chairs.
+
+11:49.619 --> 11:54.636
+Each chair in the map gets a candidate with each
+chair in the visit, because they look alike.
+
+11:54.656 --> 11:57.736
+We do not try to decide yet which chair is which.
+
+11:57.756 --> 11:59.700
+Geometry will decide.
+
+11:59.720 --> 12:01.999
+In this pair there are 12 candidates.
+
+12:02.019 --> 12:06.227
+Only 6 of them are correct matches
+of objects that stayed in place.
+
+12:06.247 --> 12:10.210
+The other 6 are either wrong,
+or involve an object that moved.
+
+12:10.230 --> 12:14.397
+And that is fine: the next step sorts them out.
+
+12:14.417 --> 12:16.116
+Now the central test.
+
+12:16.136 --> 12:20.358
+Take two candidates: a matched to
+b, and a prime matched to b prime.
+
+12:20.378 --> 12:23.677
+If both matches are correct,
+and both objects are static,
+
+12:23.697 --> 12:30.067
+then the distance from a to a prime in the map
+equals the distance from b to b prime in the visit.
+
+12:30.087 --> 12:33.680
+Of course measurements are
+noisy, so we allow a tolerance,
+
+12:33.700 --> 12:38.920
+tau: 10 cm, plus 10 percent of the
+sizes of the two objects involved.
+
+12:38.940 --> 12:45.367
+Big objects get more slack, because when a large
+object is only partly seen, its centre shifts.
+
+12:45.387 --> 12:49.285
+We also check that the height difference
+between the two objects agrees,
+
+12:49.305 --> 12:52.059
+which the distance alone does not guarantee.
+
+12:52.079 --> 12:56.333
+And two candidates that reuse
+the same object can never agree.
+
+12:56.353 --> 12:57.786
+Now build a graph.
+
+12:57.806 --> 13:03.789
+Every candidate becomes a node, and we draw an edge
+between two candidates whenever they pass this test.
+
+13:03.809 --> 13:07.463
+We call it the compatibility graph.
+
+13:07.483 --> 13:10.595
+Here is the compatibility graph of our example.
+
+13:10.615 --> 13:13.623
+Each dot is one of the 12 candidate matches.
+
+13:13.643 --> 13:18.204
+I have coloured them with the ground truth,
+which the method of course does not know.
+
+13:18.224 --> 13:21.343
+Blue dots are correct matches of static objects.
+
+13:21.363 --> 13:25.000
+Red dots are wrong, or involve an object that moved.
+
+13:25.020 --> 13:26.763
+Now let us add the edges.
+
+13:26.783 --> 13:30.297
+Watch the blue dots: they all
+become connected to each other,
+
+13:30.317 --> 13:33.226
+because correct static matches always agree.
+
+13:33.246 --> 13:38.200
+The red dots connect only here and there, by chance.
+
+13:38.220 --> 13:43.425
+So we take the maximum clique: the largest set
+of candidates that all agree with each other.
+
+13:43.445 --> 13:45.507
+That is our static set, S.
+
+13:45.527 --> 13:51.500
+In this example it contains exactly the 6
+correct static matches, and nothing else.
+
+13:51.520 --> 13:53.227
+Why is this so robust?
+
+13:53.247 --> 13:58.518
+For a wrong match to sneak into the static
+set, it has to agree with every single member,
+
+13:58.538 --> 14:00.384
+not just with one or two.
+
+14:00.404 --> 14:02.867
+That is very hard to do by chance.
+
+14:02.887 --> 14:08.016
+Then we remove the static set, and look for
+the next largest clique among what is left.
+
+14:08.036 --> 14:13.052
+These smaller cliques, of at least two matches,
+are groups that kept their distances to each
+
+14:13.072 --> 14:17.264
+other but not to the room: candidates
+for objects that moved together.
+
+14:17.284 --> 14:20.156
+Here, the couch and a chair form such a group.
+
+14:20.176 --> 14:25.263
+Keep an eye on it; we will see
+later that it is a coincidence.
+
+14:25.283 --> 14:27.779
+With the static set, the pose is easy.
+
+14:27.799 --> 14:31.329
+We have pairs of centres, one
+in the map and one in the visit,
+
+14:31.349 --> 14:35.165
+and we solve for the rotation and
+translation that align them best,
+
+14:35.185 --> 14:37.091
+in the least-squares sense.
+
+14:37.111 --> 14:43.333
+This is the classic Kabsch, or Umeyama,
+solution, and it has a closed form.
+
+14:43.353 --> 14:44.717
+Two refinements.
+
+14:44.737 --> 14:49.841
+Each object gets a weight, so that large objects,
+whose centres are less certain, count less.
+
+14:49.861 --> 14:53.298
+And we add the two floor normals
+as an extra pair of directions,
+
+14:53.318 --> 14:56.100
+so that the floors are forced to agree.
+
+14:56.120 --> 15:02.908
+This first pose is already close: in our
+example, 1.3° and 9 cm from the truth.
+
+15:02.928 --> 15:08.726
+We then refine it with point-to-plane ICP,
+using the points of the static objects plus the
+
+15:08.746 --> 15:14.400
+floor, walls and ceiling, at
+three scales, from coarse to fine.
+
+15:14.420 --> 15:19.485
+After ICP, the error is down
+to half a degree and 1.3 cm.
+
+15:19.505 --> 15:22.643
+Notice how ICP and the clique work together.
+
+15:22.663 --> 15:29.530
+The clique gives ICP a good start, and ICP
+gives the clique's rough answer its precision.
+
+15:29.550 --> 15:33.691
+An important design choice: CLANKER
+is allowed to say, I don't know.
+
+15:33.711 --> 15:37.367
+It declines to return a pose in three situations.
+
+15:37.387 --> 15:40.751
+First, if the static set has fewer than three objects.
+
+15:40.771 --> 15:44.067
+Three points are the minimum to fix a rotation.
+
+15:44.087 --> 15:47.494
+Second, if the static objects lie nearly on one line.
+
+15:47.514 --> 15:52.800
+Then the scan could still spin around that
+line, so the rotation is not determined.
+
+15:52.820 --> 15:59.100
+Third, if ICP ends with a poor fit, where fewer
+than 30 percent of the points find a partner.
+
+15:59.120 --> 16:00.383
+Why decline?
+
+16:00.403 --> 16:04.066
+Because for a robot, a wrong
+pose is worse than no pose.
+
+16:04.086 --> 16:07.730
+With no pose, the robot knows
+it should look around some more.
+
+16:07.750 --> 16:12.930
+With a wrong pose, it confidently
+writes garbage into its map.
+
+16:12.950 --> 16:15.764
+Now the second task: which objects moved?
+
+16:15.784 --> 16:19.632
+With the pose, every map object
+can be placed into the new scan.
+
+16:19.652 --> 16:23.833
+A static object lands on itself,
+and a moved one does not.
+
+16:23.853 --> 16:29.221
+Whenever we propose a motion M for an
+object, we accept it only if four tests pass.
+
+16:29.241 --> 16:35.229
+The motion must fit: at least 60 percent of
+the object's points must land within 5 cm of
+
+16:35.249 --> 16:36.538
+the new object.
+
+16:36.558 --> 16:43.149
+It must fit clearly better than not moving at all: the
+overlap must rise by at least 30 percentage points.
+
+16:43.169 --> 16:47.316
+It must keep the object upright,
+with at most 15° of tilt.
+
+16:47.336 --> 16:52.433
+And it must move the object noticeably,
+by at least 10 cm on average.
+
+16:52.453 --> 16:55.027
+Here is the table of our example room.
+
+16:55.047 --> 17:00.987
+In blue, its points where they were before; in
+orange, the same points after the proposed motion.
+
+17:01.007 --> 17:05.303
+Before the motion, almost nothing
+overlaps the table in the new scan.
+
+17:05.323 --> 17:07.433
+After it, most points do.
+
+17:07.453 --> 17:09.912
+Motions are proposed in three stages.
+
+17:09.932 --> 17:11.967
+First, a recovery pass.
+
+17:11.987 --> 17:16.651
+Objects outside the static set that
+already sit in place are labelled static.
+
+17:16.671 --> 17:20.169
+And every match in the static
+set is re-checked on its points,
+
+17:20.189 --> 17:24.200
+which catches objects that were
+turned or shifted in place.
+
+17:24.220 --> 17:25.596
+Second, groups.
+
+17:25.616 --> 17:31.165
+Each leftover clique of at least two objects
+gets one shared motion, if it passes the tests.
+
+17:31.185 --> 17:36.433
+Our couch and chair failed them: they had not
+moved together, so the group was rejected.
+
+17:36.453 --> 17:38.223
+Third, single objects.
+
+17:38.243 --> 17:43.689
+Every remaining same-class pair is aligned by
+ICP, starting from eight different headings,
+
+17:43.709 --> 17:48.169
+and the Hungarian algorithm picks
+the cheapest one-to-one assignment.
+
+17:48.189 --> 17:55.397
+In our example, this finds the couch, the table and
+both chairs, all matched to the right instances.
+
+17:55.417 --> 17:57.144
+Let us put it all together.
+
+17:57.164 --> 17:59.497
+Candidates from frame-free descriptors.
+
+17:59.517 --> 18:03.643
+The largest set of distance-consistent
+candidates as the static set.
+
+18:03.663 --> 18:06.644
+A pose from that set, or an honest refusal.
+
+18:06.664 --> 18:10.300
+And motions, tested on the
+points, for everything else.
+
+18:10.320 --> 18:15.903
+Notice what is not here: no training, no initial
+guess, and no assumption about the frame.
+
+18:15.923 --> 18:21.072
+Every step is a few lines of geometry, and
+the whole relocalization takes about a quarter
+
+18:21.092 --> 18:25.063
+of a second once the objects are known.
+
+18:25.083 --> 18:30.064
+Everything so far assumed that someone
+had already cut each scan into objects.
+
+18:30.084 --> 18:32.820
+In the dataset, people did that, by hand.
+
+18:32.840 --> 18:35.900
+A real robot does not have that luxury.
+
+18:35.920 --> 18:41.177
+So the next question is: can we get the
+objects automatically, and still relocalize?
+
+18:41.197 --> 18:45.630
+And we want to do it without
+training anything ourselves.
+
+18:45.650 --> 18:50.324
+We use a recent family of self-supervised
+encoders for 3D point clouds,
+
+18:50.344 --> 18:54.533
+all built on the Point Transformer V3 architecture.
+
+18:54.553 --> 18:59.390
+Self-supervised means that they learned
+from huge amounts of unlabelled 3D data,
+
+18:59.410 --> 19:04.767
+by teaching the network to agree with
+itself on different views of the same scene.
+
+19:04.787 --> 19:06.393
+We try three of them.
+
+19:06.413 --> 19:09.435
+Sonata, from CVPR 2025.
+
+19:09.455 --> 19:14.272
+Concerto, from NeurIPS 2025,
+which also learns from images.
+
+19:14.292 --> 19:22.207
+And Utonia, from ICML 2026, one encoder for
+indoor rooms, outdoor scenes and single objects.
+
+19:22.227 --> 19:27.586
+Their authors also release a small linear layer
+that turns the features into twenty ScanNet
+
+19:27.606 --> 19:30.333
+classes, like chair, table or wall.
+
+19:30.353 --> 19:33.558
+We use all of them exactly as released, frozen.
+
+19:33.578 --> 19:39.263
+And none of the three papers lists
+3RScan among its training data.
+
+19:39.283 --> 19:41.700
+Here is what happens on a real scan.
+
+19:41.720 --> 19:45.381
+The encoder gives every point
+a feature vector and a class.
+
+19:45.401 --> 19:48.033
+The colours show the predicted class.
+
+19:48.053 --> 19:54.179
+Next come superpoints: small patches from a
+geometric over-segmentation that ships with every
+
+19:54.199 --> 19:55.946
+scan in 3RScan.
+
+19:55.966 --> 20:00.317
+We average the features and the class
+probabilities over each superpoint.
+
+20:00.337 --> 20:02.833
+Floor and walls become structure.
+
+20:02.853 --> 20:04.140
+Then we merge.
+
+20:04.160 --> 20:08.989
+Neighbouring superpoints of the same class
+are joined, the most similar pair first,
+
+20:09.009 --> 20:16.067
+as long as their average features are similar
+enough, measured by cosine similarity.
+
+20:16.087 --> 20:18.670
+The result is a set of object pieces.
+
+20:18.690 --> 20:20.647
+Compare it with the annotation.
+
+20:20.667 --> 20:25.834
+The pieces are smaller than the real objects:
+a couch may be cut into several parts.
+
+20:25.854 --> 20:29.167
+Keep that in mind, because it turns out to matter.
+
+20:29.187 --> 20:34.046
+The grouping has two knobs: the similarity
+threshold and the neighbourhood radius.
+
+20:34.066 --> 20:38.222
+We chose them separately for each
+encoder, on training rooms only,
+
+20:38.242 --> 20:42.019
+by one fixed rule: the highest
+relocalization success first,
+
+20:42.039 --> 20:45.697
+then the best instance quality.
+
+20:45.717 --> 20:47.893
+Now, how do we test all this fairly?
+
+20:47.913 --> 20:52.416
+We use the whole validation split of 3RScan: 47 rooms.
+
+20:52.436 --> 20:57.495
+Each room has a reference scan, the map,
+and one or more rescans, the visits.
+
+20:57.515 --> 21:03.532
+That gives 110 map and visit pairs,
+with 383 objects that really moved,
+
+21:03.552 --> 21:07.533
+236 of them by at least 10 cm.
+
+21:07.553 --> 21:12.135
+Every pair gets one random rigid
+transform, stored once and for all:
+
+21:12.155 --> 21:17.726
+a uniformly random rotation, and a shift
+of up to two metres along each axis.
+
+21:17.746 --> 21:21.046
+It is applied to the visit before any method sees it.
+
+21:21.066 --> 21:24.567
+So every method faces exactly the same problem.
+
+21:24.587 --> 21:27.888
+No validation pair was used to choose any setting.
+
+21:27.908 --> 21:30.883
+All thresholds were picked on separate training rooms.
+
+21:30.903 --> 21:36.300
+This matters: if you tune on your test
+data, your numbers come out too optimistic.
+
+21:36.320 --> 21:38.481
+We compare against four baselines.
+
+21:38.501 --> 21:46.314
+FPFH with RANSAC, and FPFH with TEASER++, both
+refined with ICP, which are training-free.
+
+21:46.334 --> 21:53.963
+And the learned aligners SGAligner and SG-PGM,
+run with the weights their authors released.
+
+21:53.983 --> 21:58.564
+With only 110 pairs, every
+success rate has some uncertainty.
+
+21:58.584 --> 22:05.631
+If a method solves 98 of the 110 pairs, the
+true rate could plausibly be anywhere from about
+
+22:05.651 --> 22:07.316
+82 to 94 percent.
+
+22:07.336 --> 22:12.734
+That range is a 95 percent Wilson interval,
+and you should read every percentage in this
+
+22:12.754 --> 22:15.500
+lecture with such a range in mind.
+
+22:15.520 --> 22:19.376
+To compare two methods, we use the exact McNemar test.
+
+22:19.396 --> 22:20.916
+The idea is simple.
+
+22:20.936 --> 22:23.234
+Look at the same 110 pairs.
+
+22:23.254 --> 22:28.669
+Pairs that both methods solve, or both fail,
+tell us nothing about which method is better.
+
+22:28.689 --> 22:32.267
+Only the pairs where exactly
+one of them succeeds count.
+
+22:32.287 --> 22:37.188
+If the two methods were equally good, each
+of those disagreements would be a coin flip.
+
+22:37.208 --> 22:42.773
+The p-value says how surprising the observed
+split would be under that coin-flip assumption.
+
+22:42.793 --> 22:49.879
+A split of six to zero gives p = 0.031: rare
+enough to call the difference significant.
+
+22:49.899 --> 22:53.200
+A split of five to five tells us nothing at all.
+
+22:53.220 --> 22:54.767
+So here is our rule.
+
+22:54.787 --> 22:59.197
+We only call a method better when p is below 0.05.
+
+22:59.217 --> 23:05.763
+Otherwise we say that the difference is not
+significant, even if one number looks bigger.
+
+23:05.783 --> 23:07.218
+Finally, time.
+
+23:07.238 --> 23:08.972
+We report two numbers.
+
+23:08.992 --> 23:15.458
+The time per pair processes both scans from
+scratch: segmentation, graphs and relocalization.
+
+23:15.478 --> 23:22.007
+Time online assumes the map was processed once,
+earlier, so only the new scan has to be handled now.
+
+23:22.027 --> 23:24.200
+That is the lifelong setting.
+
+23:24.220 --> 23:27.847
+Every method was timed on the
+same machine, one at a time.
+
+23:27.867 --> 23:33.828
+The neural encoders run on a GPU,
+while the FPFH baselines run on a CPU.
+
+23:33.848 --> 23:38.330
+Keep that caveat in mind when we compare speeds.
+
+23:38.350 --> 23:39.831
+Time for results.
+
+23:39.851 --> 23:45.213
+Our first research question: how accurate
+is relocalization from object matches?
+
+23:45.233 --> 23:47.815
+We start with the annotated segmentation.
+
+23:47.835 --> 23:56.467
+CLANKER relocalizes 98 of the 110
+visits at 20 cm and 20°: 89.1 percent.
+
+23:56.487 --> 24:02.150
+The dense baselines: FPFH
+with RANSAC solves 104 visits,
+
+24:02.170 --> 24:09.633
+94.5 percent, and FPFH with
+TEASER++ solves 100, 90.9 percent.
+
+24:09.653 --> 24:15.864
+And the learned scene-graph aligners
+solve only about a third of the visits:
+
+24:15.884 --> 24:20.900
+SGAligner 31.8 percent, and SG-PGM 33.6 percent.
+
+24:20.920 --> 24:23.662
+Is RANSAC really better than CLANKER here?
+
+24:23.682 --> 24:25.434
+The paired test says yes.
+
+24:25.454 --> 24:33.868
+RANSAC solves 6 pairs that CLANKER misses, and
+CLANKER solves none that RANSAC misses, so p = 0.031.
+
+24:33.888 --> 24:37.933
+Against TEASER++, the difference is not significant.
+
+24:37.953 --> 24:39.664
+So what do we conclude?
+
+24:39.684 --> 24:45.344
+Using only a few dozen object matches, CLANKER
+plays in the same league as dense registration
+
+24:45.364 --> 24:47.739
+over tens of thousands of points.
+
+24:47.759 --> 24:54.130
+It is slightly behind RANSAC on these pairs,
+and far ahead of the learned aligners.
+
+24:54.150 --> 24:56.478
+But success is not the whole story.
+
+24:56.498 --> 24:58.515
+What happens when a method fails?
+
+24:58.535 --> 25:06.267
+Look at wrong poses: a pose that is returned with
+confidence, but is more than 20 cm or 20° off.
+
+25:06.287 --> 25:10.546
+CLANKER returns only 5 wrong
+poses, as few as any method.
+
+25:10.566 --> 25:17.833
+RANSAC returns 6, TEASER++ and
+SGAligner 10 each, and SG-PGM 73.
+
+25:17.853 --> 25:23.055
+And of CLANKER's 12 failures, 7 are
+declines, cases where it said I don't know.
+
+25:23.075 --> 25:27.184
+Remember why this matters: a
+robot can recover from no answer.
+
+25:27.204 --> 25:32.130
+It cannot easily recover from
+a confident, wrong answer.
+
+25:32.150 --> 25:34.366
+Next, a revealing experiment.
+
+25:34.386 --> 25:38.456
+We ran the methods a second time with
+the visits already aligned to the map,
+
+25:38.476 --> 25:42.267
+which is the setting the learned
+aligners were trained in.
+
+25:42.287 --> 25:44.081
+Look at the learned aligners.
+
+25:44.101 --> 25:52.485
+SGAligner drops from 79.1 percent with aligned
+visits to 31.8 percent under a random transform.
+
+25:52.505 --> 25:58.084
+SG-PGM drops from 74.5 to 33.6 percent.
+
+25:58.104 --> 26:02.633
+They lose more than half of their
+success, just because the scan is turned.
+
+26:02.653 --> 26:06.421
+CLANKER solves 89.1 percent in both cases.
+
+26:06.441 --> 26:10.530
+Its descriptors and its distance test
+do not depend on the frame at all,
+
+26:10.550 --> 26:13.033
+so the transform cannot hurt it.
+
+26:13.053 --> 26:14.452
+What can we infer?
+
+26:14.472 --> 26:19.256
+This is consistent with how the learned
+aligners work: their networks read object points
+
+26:19.276 --> 26:24.223
+in the coordinates they are given, so they
+learned the frame along with the objects.
+
+26:24.243 --> 26:28.800
+A method for revisits should be
+invariant to the frame by construction.
+
+26:28.820 --> 26:30.330
+One small detail.
+
+26:30.350 --> 26:38.715
+At the strict threshold of 10 cm and 10°,
+CLANKER goes from 78.2 to 72.7 percent.
+
+26:38.735 --> 26:44.770
+Its rotation errors stay below one degree, but a
+tiny rotation error is magnified into centimetres
+
+26:44.790 --> 26:52.163
+when the scene sits far from the frame's origin,
+and the random shift moves it further away.
+
+26:52.183 --> 26:54.513
+Why does the distance test work so well?
+
+26:54.533 --> 26:58.740
+Here we look at every pair of
+candidates in all 110 visits.
+
+26:58.760 --> 27:02.264
+In blue, pairs where both
+matches are correct and static.
+
+27:02.284 --> 27:05.755
+In orange, pairs that involve
+a wrong or a moved match.
+
+27:05.775 --> 27:10.767
+The horizontal axis is the distance
+mismatch, divided by the tolerance.
+
+27:10.787 --> 27:13.907
+The test accepts everything left of the dashed line.
+
+27:13.927 --> 27:20.467
+It keeps 90.9 percent of the good pairs, and
+lets through 23.3 percent of the bad ones.
+
+27:20.487 --> 27:22.838
+23 percent sounds like a lot.
+
+27:22.858 --> 27:24.424
+But remember the clique.
+
+27:24.444 --> 27:27.621
+A wrong match does not just
+have to pass this test once;
+
+27:27.641 --> 27:32.226
+it has to pass it against every member
+of the static set at the same time.
+
+27:32.246 --> 27:36.097
+That is why the static set comes out clean.
+
+27:36.117 --> 27:41.674
+This plot shows success as we vary the threshold,
+from strict on the left to loose on the right.
+
+27:41.694 --> 27:45.883
+Solid lines are CLANKER's variants,
+dashed lines the dense baselines,
+
+27:45.903 --> 27:48.900
+and dotted lines the learned aligners.
+
+27:48.920 --> 27:51.182
+The strong methods all rise steeply.
+
+27:51.202 --> 27:56.826
+When they succeed, they succeed precisely:
+their median rotation error is about one degree,
+
+27:56.846 --> 28:00.617
+and their median translation error about 4 cm.
+
+28:00.637 --> 28:04.559
+And on the right, with pre-aligned
+visits, the learned aligners recover,
+
+28:04.579 --> 28:08.263
+which is the same story we just saw.
+
+28:08.283 --> 28:13.069
+Our second research question: does
+CLANKER need the annotated segmentation?
+
+28:13.089 --> 28:17.036
+Now we replace the human
+annotation with predicted pieces.
+
+28:17.056 --> 28:24.319
+With Utonia, CLANKER relocalizes
+103 of the 110 visits, 93.6 percent.
+
+28:24.339 --> 28:28.333
+With Sonata 98, and with Concerto 97.
+
+28:28.353 --> 28:33.112
+Surprisingly, Utonia's pieces do a
+little better than the human annotation.
+
+28:33.132 --> 28:34.522
+But is that real?
+
+28:34.542 --> 28:40.346
+The paired test says: Utonia solves
+5 pairs that the annotation misses,
+
+28:40.366 --> 28:43.402
+and loses none, so p = 0.063.
+
+28:43.422 --> 28:45.655
+That is just above our threshold.
+
+28:45.675 --> 28:47.877
+So we cannot claim that it is better.
+
+28:47.897 --> 28:50.533
+We can only say that it is not worse.
+
+28:50.553 --> 28:54.843
+None of the three encoders is significantly
+different from the annotation.
+
+28:54.863 --> 28:59.525
+Against RANSAC, Utonia is level,
+with p equal to one, while Sonata,
+
+28:59.545 --> 29:03.667
+Concerto and the annotation are significantly behind.
+
+29:03.687 --> 29:07.248
+The conclusion: CLANKER does
+not need human annotation.
+
+29:07.268 --> 29:11.302
+A frozen, off-the-shelf encoder
+plus a simple grouping is enough,
+
+29:11.322 --> 29:15.175
+and with the best encoder it
+matches dense registration.
+
+29:15.195 --> 29:20.687
+One caveat: we ran fifteen paired tests and
+did not correct for multiple comparisons,
+
+29:20.707 --> 29:24.930
+so treat borderline p-values with care.
+
+29:24.950 --> 29:26.305
+Here is a puzzle.
+
+29:26.325 --> 29:28.719
+Look at the predicted segments themselves.
+
+29:28.739 --> 29:31.589
+Measured against the human objects, they are poor.
+
+29:31.609 --> 29:38.494
+Instance AP@50, a standard score out
+of 100, is only between 2.2 and 6.8,
+
+29:38.514 --> 29:44.100
+and every annotated object is
+cut into 2.6 to 3.7 pieces.
+
+29:44.120 --> 29:45.426
+Look at this room.
+
+29:45.446 --> 29:55.400
+It has 19 annotated objects, but Utonia's grouping
+produces 79 pieces, Sonata 99, and Concerto 106.
+
+29:55.420 --> 29:59.783
+And segmentation scores do not even
+rank the encoders the right way.
+
+29:59.803 --> 30:05.336
+Utonia is best on every segmentation
+measure, and best at relocalization too.
+
+30:05.356 --> 30:10.406
+But Sonata, the weakest segmenter,
+relocalizes just as well as Concerto.
+
+30:10.426 --> 30:15.930
+So how can such poor segments
+relocalize as well as perfect ones?
+
+30:15.950 --> 30:18.417
+We can see the answer in the tuning data.
+
+30:18.437 --> 30:22.245
+Each dot is one grouping setting,
+tried on the training rooms.
+
+30:22.265 --> 30:26.084
+Horizontally, the number of
+pieces per annotated object.
+
+30:26.104 --> 30:29.167
+Vertically, the relocalization success.
+
+30:29.187 --> 30:31.848
+Success rises with the number of pieces.
+
+30:31.868 --> 30:38.319
+The rank correlation is between 0.72
+and 0.83 for the three encoders.
+
+30:38.339 --> 30:42.430
+And the settings that come
+closest to one piece per object,
+
+30:42.450 --> 30:48.005
+the ones that look best by segmentation
+scores, relocalize at most 85.9 percent,
+
+30:48.025 --> 30:51.833
+against 88.5 percent for the chosen settings.
+
+30:51.853 --> 30:55.903
+A likely reason: relocalization
+does not need whole objects.
+
+30:55.923 --> 30:59.342
+It needs pieces that are cut
+the same way in both visits.
+
+30:59.362 --> 31:04.394
+A couch cut into three consistent parts
+gives three good matches instead of one.
+
+31:04.414 --> 31:08.683
+Finer graphs give more candidates
+and larger static sets:
+
+31:08.703 --> 31:15.467
+with Utonia, 15.5 static members on
+average, against 13.3 with the annotation.
+
+31:15.487 --> 31:18.251
+But a word of caution, like a good scientist.
+
+31:18.271 --> 31:23.482
+These dots are related settings of one
+single method, not a controlled experiment.
+
+31:23.502 --> 31:27.246
+So this is evidence, not proof,
+that over-segmentation helps,
+
+31:27.266 --> 31:31.863
+and we have not tested the reason in isolation.
+
+31:31.883 --> 31:33.600
+Two more observations.
+
+31:33.620 --> 31:36.908
+First, ICP matters more with predicted pieces.
+
+31:36.928 --> 31:44.022
+With only the centroid pose and no ICP,
+the annotation reaches 84.5 percent,
+
+31:44.042 --> 31:48.689
+but predicted pieces only 71.8 to 82.7 percent.
+
+31:48.709 --> 31:54.133
+A piece's centre depends on how the object
+happened to be cut, so it is less precise.
+
+31:54.153 --> 31:56.603
+Second, labels versus instances.
+
+31:56.623 --> 32:00.622
+We tried the annotated instances
+with Utonia's class labels.
+
+32:00.642 --> 32:08.653
+That combination drops to 80.9 percent:
+9 pairs lost and none gained, p = 0.004.
+
+32:08.673 --> 32:12.133
+Wrong labels on whole objects remove good matches.
+
+32:12.153 --> 32:16.028
+But letting candidates match across
+classes, with a cost penalty,
+
+32:16.048 --> 32:19.224
+does not change a single outcome for Utonia.
+
+32:19.244 --> 32:24.997
+So with small pieces, the class
+restriction is not what limits success.
+
+32:25.017 --> 32:27.880
+Our third research question: what does it cost?
+
+32:27.900 --> 32:32.725
+With the annotation given, CLANKER
+takes only 0.24 seconds per pair,
+
+32:32.745 --> 32:35.599
+nearly 20 times less than RANSAC.
+
+32:35.619 --> 32:40.433
+But that comparison is unfair, because
+it counts no segmentation at all.
+
+32:40.453 --> 32:45.028
+With predicted segmentation, a
+pair takes about 2.1 seconds,
+
+32:45.048 --> 32:50.615
+and most of that time, 74 to 82
+percent, is the segmentation itself.
+
+32:50.635 --> 32:54.333
+Matching and the clique
+together take only milliseconds.
+
+32:54.353 --> 32:59.453
+That is still 2.2 to 2.3 times
+faster than FPFH with RANSAC,
+
+32:59.473 --> 33:04.467
+and about 7 to 12 percent slower than TEASER++.
+
+33:04.487 --> 33:08.736
+In the lifelong setting, where
+the map was processed earlier,
+
+33:08.756 --> 33:13.286
+a new visit takes about one
+second: 4.5 times less than RANSAC,
+
+33:13.306 --> 33:16.833
+and 1.7 times less than TEASER++.
+
+33:16.853 --> 33:19.326
+Now the caveats, stated honestly.
+
+33:19.346 --> 33:24.331
+The encoders run on a GPU, while
+the FPFH baselines run on a CPU,
+
+33:24.351 --> 33:27.283
+and the superpoints were precomputed.
+
+33:27.303 --> 33:28.867
+Both favour CLANKER.
+
+33:28.887 --> 33:35.297
+So the fair summary is: comparable speed,
+with a much smaller problem to solve.
+
+33:35.317 --> 33:39.555
+Our fourth research question: can
+CLANKER find the objects that moved?
+
+33:39.575 --> 33:42.185
+Here we use the annotated segmentation.
+
+33:42.205 --> 33:44.493
+Let us go back to our example room.
+
+33:44.513 --> 33:47.600
+In this visit, five objects really moved.
+
+33:47.620 --> 33:51.294
+CLANKER finds four of them: the
+couch, the table and both chairs,
+
+33:51.314 --> 33:55.425
+each matched to the right object
+in the new scan, with its motion.
+
+33:55.445 --> 33:58.900
+The arrows go from the old position to the new one.
+
+33:58.920 --> 34:03.871
+It misses the door, which swung
+by 14 cm and was left unmatched.
+
+34:03.891 --> 34:09.552
+And it raises one false alarm: the static
+re-check believes that the ventilator shifted by
+
+34:09.572 --> 34:13.530
+14 cm, although it did not.
+
+34:13.550 --> 34:20.799
+Over all 110 pairs, CLANKER finds 52.5 percent
+of the objects that moved by at least 10 cm,
+
+34:20.819 --> 34:23.069
+with 40 percent precision.
+
+34:23.089 --> 34:28.860
+In other words, of every five objects it calls
+moved, two really moved and went where it says.
+
+34:28.880 --> 34:32.333
+That gives an F1 score of 45.4.
+
+34:32.353 --> 34:36.382
+The baseline matches objects by their
+nearest centre, after the same pose,
+
+34:36.402 --> 34:38.512
+without looking at their points.
+
+34:38.532 --> 34:45.960
+It reaches an F1 of only 31.9, and it
+raises 296 false alarms on static objects,
+
+34:45.980 --> 34:48.800
+against 105 for CLANKER.
+
+34:48.820 --> 34:57.897
+And when CLANKER is right, it is precise: 93.8
+percent of its correct moves are placed within 10 cm.
+
+34:57.917 --> 34:59.494
+What makes the difference?
+
+34:59.514 --> 35:06.049
+Remove the static re-check, and recall
+drops from 52.5 to 36.9 percent.
+
+35:06.069 --> 35:11.579
+Many moved objects were hiding inside the
+static set, turned or shifted only a little.
+
+35:11.599 --> 35:13.933
+Checking the points is what helps.
+
+35:13.953 --> 35:19.870
+On moves of 10 to 20 cm, the hardest
+ones, CLANKER finds 56.1 percent,
+
+35:19.890 --> 35:24.533
+against 28.8 percent for the nearest centre baseline.
+
+35:24.553 --> 35:27.227
+Groups, on the other hand, do not help yet.
+
+35:27.247 --> 35:30.931
+Without them, F1 is slightly higher, 46.2.
+
+35:30.951 --> 35:36.667
+Only 17 of the 53 objects labelled
+as moving in a group really moved.
+
+35:36.687 --> 35:39.021
+And the estimated pose costs little.
+
+35:39.041 --> 35:48.504
+With the true pose, recall rises to 58.9 percent,
+but precision falls to 35.8, and F1 is 44.5.
+
+35:48.524 --> 35:53.163
+So pose errors are not what limits change detection.
+
+35:53.183 --> 35:54.814
+Where do the missed moves go?
+
+35:54.834 --> 36:01.121
+Of the 112 moves of at least 10 cm that CLANKER
+missed, 33 were too small to see once the
+
+36:01.141 --> 36:06.978
+pose was applied, 31 were left unmatched, 30
+were matched to the wrong instance of the same
+
+36:06.998 --> 36:10.968
+class, 11 had an identical object
+standing in their old place,
+
+36:10.988 --> 36:14.500
+and 7 were in visits where CLANKER declined.
+
+36:14.520 --> 36:16.147
+And the false alarms?
+
+36:16.167 --> 36:21.746
+Of the 105 static objects wrongly
+labelled as moved, 66 are soft or hinged:
+
+36:21.766 --> 36:25.560
+pillows, cushions, curtains, plants and doors.
+
+36:25.580 --> 36:32.000
+Their shape changes between visits, so a rigid
+test sees motion where there is only deformation.
+
+36:32.020 --> 36:33.804
+One last honest note.
+
+36:33.824 --> 36:38.706
+On the training rooms used to choose the
+thresholds, precision was 58 percent,
+
+36:38.726 --> 36:40.594
+against 40 percent here.
+
+36:40.614 --> 36:46.867
+So the thresholds partly overfit those rooms,
+which is exactly why we never tune on the test set.
+
+36:46.887 --> 36:51.529
+The conclusion: change detection works,
+finding about half of the real moves,
+
+36:51.549 --> 36:54.149
+but it is harder than relocalization.
+
+36:54.169 --> 37:02.277
+And the pose is not what limits it: with the
+true pose, the F1 score is 44.5 instead of 45.4.
+
+37:02.297 --> 37:06.364
+The errors come from things a
+better pose cannot fix: small moves,
+
+37:06.384 --> 37:13.597
+other instances of the same class getting in
+the way, and soft objects that change shape.
+
+37:13.617 --> 37:17.550
+Every method fails sometimes,
+and failures teach us the most.
+
+37:17.570 --> 37:22.963
+Of the 110 pairs, 21 fail with at
+least one of the four segmentations.
+
+37:22.983 --> 37:27.497
+They fall into a few groups,
+and we will look at each one.
+
+37:27.517 --> 37:29.066
+First, near misses.
+
+37:29.086 --> 37:36.115
+On 3 pairs, all four CLANKER variants and
+both FPFH baselines return the same pose,
+
+37:36.135 --> 37:40.019
+to within 0.13° and 0.6 cm.
+
+37:40.039 --> 37:48.400
+Yet that pose is 3.5 to 4.6° and 22 to
+34 cm away from the reference alignment.
+
+37:48.420 --> 37:53.017
+When six different methods agree that
+closely, the error is shared by every method,
+
+37:53.037 --> 37:55.844
+so it does not come from CLANKER's matching.
+
+37:55.864 --> 38:00.063
+We did not investigate further where it comes from.
+
+38:00.083 --> 38:01.998
+Second, repeated layouts.
+
+38:02.018 --> 38:06.305
+Here is a café with a row of
+identical table sets and no walls.
+
+38:06.325 --> 38:11.151
+Shift everything by one table set, and
+almost every distance still agrees.
+
+38:11.171 --> 38:16.944
+CLANKER does exactly that on one rescan,
+with three of the four segmentations,
+
+38:16.964 --> 38:20.833
+ending 5° and 2.3 to 2.4 metres off.
+
+38:20.853 --> 38:24.181
+Distances alone cannot break this kind of symmetry.
+
+38:24.201 --> 38:31.197
+You need something that is not repeated, like a
+wall, a door, or the appearance of the objects.
+
+38:31.217 --> 38:33.006
+Third, symmetric rooms.
+
+38:33.026 --> 38:37.569
+In a small living room with a sofa,
+two armchairs, a coffee table and a TV,
+
+38:37.589 --> 38:41.477
+the layout looks almost the
+same when it is turned around.
+
+38:41.497 --> 38:46.643
+On its two rescans, the encoder
+variants decline three times,
+
+38:46.663 --> 38:52.698
+return poses rotated by 167 to
+169° twice, and succeed once.
+
+38:52.718 --> 38:57.467
+Both FPFH baselines also fail on one of the rescans.
+
+38:57.487 --> 39:00.882
+Notice that in this room,
+declining is the right behaviour,
+
+39:00.902 --> 39:05.363
+and CLANKER declines more often than it guesses.
+
+39:05.383 --> 39:08.750
+Finally, some failures depend on the segmentation.
+
+39:08.770 --> 39:15.524
+Sonata fails on 5 of the 9 rescans of one
+room, four of them with rotations off by 90 to
+
+39:15.544 --> 39:19.215
+179°, where Utonia fails on none.
+
+39:19.235 --> 39:23.549
+And Concerto declines 4 pairs
+that every other variant solves.
+
+39:23.569 --> 39:28.897
+So the choice of encoder matters
+most in a few difficult rooms.
+
+39:28.917 --> 39:31.073
+Let us be honest about the limits.
+
+39:31.093 --> 39:33.360
+First, ambiguous geometry.
+
+39:33.380 --> 39:38.473
+Our tests use distances and heights, which
+cannot tell a room from its mirror image,
+
+39:38.493 --> 39:42.383
+and repeated layouts allow
+several consistent static sets.
+
+39:42.403 --> 39:48.600
+Cues that break the symmetry, and keeping
+several pose hypotheses, are natural next steps.
+
+39:48.620 --> 39:49.930
+Second, scope.
+
+39:49.950 --> 39:54.056
+Moved objects were evaluated
+only with annotated segmentation.
+
+39:54.076 --> 40:00.121
+Objects that were added, removed, or simply not
+seen need visibility reasoning that we did not do.
+
+40:00.141 --> 40:04.967
+And a real lifelong map needs
+per-object histories over many visits.
+
+40:04.987 --> 40:06.698
+Third, segmentation.
+
+40:06.718 --> 40:10.436
+Our grouping starts from the
+superpoints released with 3RScan,
+
+40:10.456 --> 40:15.873
+from which the annotation itself was built, so
+their boundaries already respect the objects.
+
+40:15.893 --> 40:21.500
+A robot would have to compute its own
+over-segmentation, and that cost is not counted.
+
+40:21.520 --> 40:23.405
+And fourth, evaluation.
+
+40:23.425 --> 40:27.822
+Everything comes from one indoor
+dataset of reconstructed meshes,
+
+40:27.842 --> 40:33.733
+the timings compare GPU encoders with CPU
+baselines, and some steps are randomized,
+
+40:33.753 --> 40:37.963
+so repeated runs can differ slightly.
+
+40:37.983 --> 40:40.533
+Let us wrap up with five take-aways.
+
+40:40.553 --> 40:41.447
+One.
+
+40:41.467 --> 40:44.674
+Objects that did not move keep their mutual distances.
+
+40:44.694 --> 40:49.967
+A maximum clique of distance-consistent
+matches finds them, without knowing the pose.
+
+40:49.987 --> 40:50.849
+Two.
+
+40:50.869 --> 40:57.056
+From a few dozen object matches, CLANKER
+relocalizes 89 percent of the visits with annotated
+
+40:57.076 --> 41:02.049
+objects, and 88 to 94 percent with
+predicted pieces, with few wrong poses,
+
+41:02.069 --> 41:06.633
+and the random transform does
+not change its success rate.
+
+41:06.653 --> 41:07.593
+Three.
+
+41:07.613 --> 41:12.007
+A frozen encoder and a simple
+grouping can replace human annotation,
+
+41:12.027 --> 41:18.200
+and the settings that relocalize best
+over-segment rather than recover whole objects.
+
+41:18.220 --> 41:19.136
+Four.
+
+41:19.156 --> 41:24.531
+The same consistency idea, plus checks on the
+points, finds about half of the objects that
+
+41:24.551 --> 41:31.100
+moved by at least 10 cm, with far fewer false
+alarms than matching by the nearest centre.
+
+41:31.120 --> 41:32.254
+And five.
+
+41:32.274 --> 41:34.035
+Be honest about failure.
+
+41:34.055 --> 41:40.200
+Declining is better than guessing, and repeated
+or symmetric rooms remain the hard cases.
+
+41:40.220 --> 41:41.749
+Thank you for watching.
+
+41:41.769 --> 41:47.460
+I hope you now understand not only what CLANKER
+does, but why it works, and where it does not.

@@ -11,10 +11,17 @@ CS7.503 Mobile Robotics (IIIT Hyderabad) course project by **Ch Shreyash** (2024
 | Document | File |
 |---|---|
 | **Final report**: *Lifelong Mapping & 3D Change Detection* (final submission) | [`report/final.pdf`](report/final.pdf) (source [`report/final.tex`](report/final.tex), bibliography [`report/final_references.bib`](report/final_references.bib); on Overleaf as `final.tex`, uploaded with [`scripts/overleaf_push.py`](scripts/overleaf_push.py)) |
-| **Video lecture**: narrated walkthrough of the whole project with running subtitles (42 min, 1080p, 14 chapters) | [`video/out/lecture.mp4`](video/out/lecture.mp4) (subtitles [`video/out/clanker_lecture.srt`](video/out/clanker_lecture.srt), transcript [`video/out/transcript.md`](video/out/transcript.md); rebuilt by [`video/build.py`](video/build.py), see [below](#video-lecture)) |
+| **Video lecture** (42 min, subtitles, 14 chapters) | embedded below and on the [project page](https://prajasw.github.io/LM-3DCD-SG/#video); file [`docs/video/lecture.mp4`](docs/video/lecture.mp4), transcript [`video/out/transcript.md`](video/out/transcript.md) |
 | **Project page** | <https://prajasw.github.io/LM-3DCD-SG/> (source in [`docs/`](docs/)) |
 | **Mid-submission report (Phase 1)** | [`report/main.pdf`](report/main.pdf) (LaTeX source in [`report/`](report/)) |
 | Proposal and timeline | [`docs/proposal_timeline.pdf`](docs/proposal_timeline.pdf) (course LaTeX template: [`docs/proposal_timeline.tex`](docs/proposal_timeline.tex)) |
+
+### Video lecture (watch)
+
+[![Video lecture: click to play](docs/img/video_thumb.jpg)](https://prajasw.github.io/LM-3DCD-SG/#video)
+
+<video src="https://prajasw.github.io/LM-3DCD-SG/video/lecture.mp4" controls width="100%"></video>
+
 
 **Status (Dec 2026)**
 
@@ -478,7 +485,7 @@ On dev, ours gets 86.4% with no wrong poses, and both FPFH baselines get 95.5%.
 
 ### Video lecture
 
-The committed [`video/out/lecture.mp4`](video/out/lecture.mp4) is the build output re-encoded to fit GitHub's file limit (`ffmpeg -crf 30 -tune stillimage`, AAC 64 kbit/s); chapters are kept.
+The committed [`docs/video/lecture.mp4`](docs/video/lecture.mp4) is the build output re-encoded to fit GitHub's file limit (`ffmpeg -crf 30 -tune stillimage`, AAC 64 kbit/s); chapters are kept.
 
 The narration is in `video/lecture.yaml`; every figure is drawn from the result files and the project's own code. The voice is Kokoro-82M (`af_heart`), run offline on the GPU in its own environment:
 

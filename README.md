@@ -11,7 +11,7 @@ CS7.503 Mobile Robotics (IIIT Hyderabad) course project by **Ch Shreyash** (2024
 | Document | File |
 |---|---|
 | **Final report**: *Lifelong Mapping & 3D Change Detection* (final submission) | [`report/final.pdf`](report/final.pdf) (source [`report/final.tex`](report/final.tex), bibliography [`report/final_references.bib`](report/final_references.bib); on Overleaf as `final.tex`, uploaded with [`scripts/overleaf_push.py`](scripts/overleaf_push.py)) |
-| **Video lecture**: *CLANKER explained*, narrated with running subtitles (~45 min) | `video/out/clanker_lecture.mp4` (built locally by [`video/build.py`](video/build.py), see [below](#video-lecture); subtitles `video/out/clanker_lecture.srt`, transcript `video/out/transcript.md`) |
+| **Video lecture**: narrated walkthrough of the whole project with running subtitles (42 min, 1080p, 14 chapters) | [`video/out/lecture.mp4`](video/out/lecture.mp4) (subtitles [`video/out/clanker_lecture.srt`](video/out/clanker_lecture.srt), transcript [`video/out/transcript.md`](video/out/transcript.md); rebuilt by [`video/build.py`](video/build.py), see [below](#video-lecture)) |
 | **Project page** | <https://prajasw.github.io/LM-3DCD-SG/> (source in [`docs/`](docs/)) |
 | **Mid-submission report (Phase 1)** | [`report/main.pdf`](report/main.pdf) (LaTeX source in [`report/`](report/)) |
 | Proposal and timeline | [`docs/proposal_timeline.pdf`](docs/proposal_timeline.pdf) (course LaTeX template: [`docs/proposal_timeline.tex`](docs/proposal_timeline.tex)) |
@@ -185,6 +185,8 @@ The four *Ours* rows run the same Steps 1–3 with the same parameters. They dif
   - the encoders use the GPU while the FPFH baselines run on the CPU;
   - the 3RScan superpoints are taken as given;
   - given the segmentation, Ours takes 0.24 s per pair (Phase 1 reported 0.13 s for Steps 1–3 alone), so the earlier claim of "20× less than RANSAC" does not hold once segmentation is counted.
+
+<p align="center"><img src="docs/img/segmentation.png" width="92%"><br><em>One validation room segmented by the annotation and by each encoder with our grouping (top-down; colours per segment are arbitrary).</em></p>
 
 **Segmentation quality** (157 validation scans, 3,523 annotated objects; [`segmentation.md`](results/full_val_pred/segmentation.md) for Utonia, [`seg_sonata/`](results/full_val_pred/seg_sonata/) and [`seg_concerto/`](results/full_val_pred/seg_concerto/) for the others).
 
@@ -475,6 +477,8 @@ On dev, ours gets 86.4% with no wrong poses, and both FPFH baselines get 95.5%.
 **GPU note.** Only SGAligner, SG-PGM and the three encoders use the GPU. If they fail at start-up with `CUDA unknown error`, check `python -c "import ctypes; print(ctypes.CDLL('libcuda.so.1').cuInit(0))"`. A result of 999 means the node's driver is broken (on gnode090, `/dev/nvidia-uvm` returned an I/O error). Run `scripts/run_full_val_learned.sh` on another node.
 
 ### Video lecture
+
+The committed [`video/out/lecture.mp4`](video/out/lecture.mp4) is the build output re-encoded to fit GitHub's file limit (`ffmpeg -crf 30 -tune stillimage`, AAC 64 kbit/s); chapters are kept.
 
 The narration is in `video/lecture.yaml`; every figure is drawn from the result files and the project's own code. The voice is Kokoro-82M (`af_heart`), run offline on the GPU in its own environment:
 

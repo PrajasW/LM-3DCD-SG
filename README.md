@@ -10,8 +10,9 @@ CS7.503 Mobile Robotics (IIIT Hyderabad) course project by **Ch Shreyash** (2024
 
 | Document | File |
 |---|---|
-| **Final report**: *CLANKER: Training-Free Relocalization and Moved-Object Detection on Object-Level 3D Scene Graphs* | [`report/final.pdf`](report/final.pdf) (source [`report/final.tex`](report/final.tex), bibliography [`report/final_references.bib`](report/final_references.bib); on Overleaf as `final.tex`, uploaded with [`scripts/overleaf_push.py`](scripts/overleaf_push.py)) |
+| **Final report**: *Lifelong Mapping & 3D Change Detection* (final submission) | [`report/final.pdf`](report/final.pdf) (source [`report/final.tex`](report/final.tex), bibliography [`report/final_references.bib`](report/final_references.bib); on Overleaf as `final.tex`, uploaded with [`scripts/overleaf_push.py`](scripts/overleaf_push.py)) |
 | **Video lecture**: *CLANKER explained*, narrated with running subtitles (~45 min) | `video/out/clanker_lecture.mp4` (built locally by [`video/build.py`](video/build.py), see [below](#video-lecture); subtitles `video/out/clanker_lecture.srt`, transcript `video/out/transcript.md`) |
+| **Project page** | <https://prajasw.github.io/LM-3DCD-SG/> (source in [`docs/`](docs/)) |
 | **Mid-submission report (Phase 1)** | [`report/main.pdf`](report/main.pdf) (LaTeX source in [`report/`](report/)) |
 | Proposal and timeline | [`docs/proposal_timeline.pdf`](docs/proposal_timeline.pdf) (course LaTeX template: [`docs/proposal_timeline.tex`](docs/proposal_timeline.tex)) |
 
@@ -369,6 +370,8 @@ video/                     the video lecture: lecture.yaml (narration, chapters 
 
 ## Setup
 
+All experiments ran on one node of IIIT Hyderabad's Ada compute cluster with 2× NVIDIA RTX 2080 Ti (11 GB each). The encoders and the learned aligners each use one GPU; everything else runs on the CPU.
+
 **1. Our method and the classical baselines** (env `mrproj`):
 
 ```bash
@@ -435,7 +438,7 @@ Final report (`report/final.tex`; numbers from `results/full_val_pred`, `results
 python scripts/final_stats.py                 # -> results/full_val_pred/final_stats.md
 python scripts/make_figures_final.py          # -> report/figures/final_{segmentation,curves,moved_fates}.pdf
 python scripts/make_figures_predseg.py --results results/full_val_pred --out report/figures/final_runtime.pdf \
-    --ours-name CLANKER --gt-label "annotated seg." --paper
+    --ours-name Ours --gt-label "annotated seg." --paper
 cd report && tectonic -X compile final.tex    # -> report/final.pdf
 OL_COOKIE=... python scripts/overleaf_push.py --dry-run   # then without --dry-run
 ```

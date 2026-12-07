@@ -15,7 +15,7 @@
     else root.removeAttribute("data-theme");
     // Every toggle on the page (header and slim bar) shows the same label.
     Array.prototype.forEach.call(document.querySelectorAll("[data-theme-toggle]"), function (btn) {
-      btn.textContent = dark ? "Light" : "Dark";
+      btn.textContent = dark ? "\u2600\uFE0F" : "\uD83C\uDF19";  // sun / moon
       btn.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
     });
   }

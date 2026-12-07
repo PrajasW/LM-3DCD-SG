@@ -13,23 +13,22 @@
   function applyTheme(dark) {
     if (dark) root.setAttribute("data-theme", "dark");
     else root.removeAttribute("data-theme");
-    var btn = document.querySelector("[data-theme-toggle]");
-    if (btn) {
+    // Every toggle on the page (header and slim bar) shows the same label.
+    Array.prototype.forEach.call(document.querySelectorAll("[data-theme-toggle]"), function (btn) {
       btn.textContent = dark ? "Light" : "Dark";
       btn.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
-    }
+    });
   }
 
   applyTheme(isDark());
 
-  var toggle = document.querySelector("[data-theme-toggle]");
-  if (toggle) {
+  Array.prototype.forEach.call(document.querySelectorAll("[data-theme-toggle]"), function (toggle) {
     toggle.addEventListener("click", function () {
       var next = !isDark();
       try { localStorage.setItem(STORAGE_KEY, next ? "dark" : "light"); } catch (e) {}
       applyTheme(next);
     });
-  }
+  });
 
   /* ------------------------------------------------- scroll behaviour --- */
 

@@ -134,6 +134,15 @@ h1.title {
 .toc a { color: var(--muted); }
 .toc a:hover { color: var(--accent); text-decoration: none; }
 
+/* top row: back link (demo page) and the theme toggle, always visible */
+.topbar {
+  max-width: var(--wide); margin: 0 auto; padding: 16px 24px 0;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.topbar a { font-family: var(--sans); font-size: 14px; }
+.topbar + .masthead { padding-top: 30px; }
+@media (max-width: 860px) { .topbar { padding: 12px 18px 0; } }
+
 /* ----------------------------------------------------- slim bar on scroll */
 
 .minibar {

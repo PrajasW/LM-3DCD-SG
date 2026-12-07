@@ -101,6 +101,8 @@ h1.title {
   margin: 0 0 30px;
 }
 .affiliation sup { font-size: .72em; margin-right: 2px; }
+/* the running-text rule left-aligns every p; the title block stays centred */
+.masthead p { text-align: center; margin-left: auto; margin-right: auto; }
 
 /* resource buttons */
 .resources {

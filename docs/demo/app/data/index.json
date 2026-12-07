@@ -1,0 +1,65 @@
+[
+ {
+  "file": "10b17940_c2d9933f.json",
+  "note": "Couch and door moved, both found",
+  "rre": 0.8683074310871124,
+  "rte": 0.03485581297936661,
+  "success": true
+ },
+ {
+  "file": "7747a50c_7747a510.json",
+  "note": "Three chairs moved and found, a table missed",
+  "rre": 0.10481152013928052,
+  "rte": 0.06505467962087291,
+  "success": true
+ },
+ {
+  "file": "ddc73797_ddc7379b.json",
+  "note": "Large room, three chairs found, a table missed",
+  "rre": 0.5144363554109771,
+  "rte": 0.010330634971961848,
+  "success": true
+ },
+ {
+  "file": "4a9a43d2_4a9a43d4.json",
+  "note": "Large room, chair and stool found, a coffee table missed",
+  "rre": 0.09939842109928755,
+  "rte": 0.00890206931959721,
+  "success": true
+ },
+ {
+  "file": "1d234022_1d234026.json",
+  "note": "Bathroom, bin and door found, the toilet missed",
+  "rre": 1.2295564562693653,
+  "rte": 0.0461104439370646,
+  "success": true
+ },
+ {
+  "file": "4fbad31e_4fbad32f.json",
+  "note": "Three chairs moved, all found, one false alarm",
+  "rre": 0.30266835210614024,
+  "rte": 0.030539349568853905,
+  "success": true
+ },
+ {
+  "file": "10b17940_c2d99349.json",
+  "note": "The lecture's example room",
+  "rre": 0.5181662707156911,
+  "rte": 0.024884921174954135,
+  "success": true
+ },
+ {
+  "file": "0cac7540_0cac7532.json",
+  "note": "Failure: caf\u00e9 with rows of identical tables",
+  "rre": 4.733214024463388,
+  "rte": 2.3245074789952604,
+  "success": false
+ },
+ {
+  "file": "6bde60cb_6bde60cd.json",
+  "note": "Failure: symmetric living room",
+  "rre": null,
+  "rte": null,
+  "success": false
+ }
+]

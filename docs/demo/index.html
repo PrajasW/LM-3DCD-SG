@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interactive demo &middot; Lifelong Mapping &amp; 3D Change Detection on Object-Level Scene Graphs</title>
+<meta name="description" content="Step through training-free relocalization on object-level 3D scene graphs, in 3D, in the browser: nine rooms from the 3RScan validation split.">
+<meta name="author" content="Ch Shreyash, Farzana S, Prajas Wadekar">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Interactive demo: LM-3DCD-SG">
+<meta property="og:description" content="Step through training-free relocalization on object-level 3D scene graphs, in 3D, in the browser.">
+<meta property="og:image" content="https://prajasw.github.io/LM-3DCD-SG/demo/media/demo_poster.jpg">
+
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  .topbar { max-width: var(--wide); margin: 0 auto; padding: 16px 24px 0; display: flex; justify-content: space-between; align-items: center; }
+  .topbar a { font-family: var(--sans); font-size: 14px; }
+  .masthead { padding-top: 34px; }
+  .masthead .lede { font-size: 1.12rem; color: var(--muted); max-width: 40ch; margin: -14px auto 26px; text-align: center; }
+  .masthead .cta { justify-content: center; margin: 0 0 8px; }
+  .hero { max-width: var(--wide); margin: 34px auto 10px; padding: 0 24px; }
+  .hero video { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 12px; background: #fff; }
+  .hero p { font-family: var(--sans); font-size: 13.5px; color: var(--muted); max-width: var(--measure); margin: 10px auto 0; }
+  ol.steps { list-style: none; counter-reset: s; padding-left: 0; }
+  ol.steps li { counter-increment: s; position: relative; padding-left: 2.6em; margin: 12px 0; }
+  ol.steps li::before {
+    content: counter(s); position: absolute; left: 0; top: .15em;
+    width: 1.7em; height: 1.7em; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--sans); font-size: .8rem; font-weight: 600;
+    color: var(--accent); background: var(--accent-soft); border: 1px solid var(--rule);
+  }
+  ol.steps strong { font-weight: 600; }
+  table.rooms td:nth-child(2) { text-align: left; white-space: normal; min-width: 15em; }
+  td.ok { color: #2f7d4a; font-weight: 600; }
+  :root[data-theme="dark"] td.ok { color: #7fd19b; }
+  dl.keys { max-width: var(--measure); margin: 0 auto 16px; display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; align-items: baseline; }
+  dl.keys dt { font-family: var(--sans); font-size: 14px; font-weight: 600; }
+  dl.keys dd { margin: 0; }
+  kbd { font-family: var(--mono); font-size: .8em; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--soft); }
+  .bottom-cta { max-width: var(--measure); margin: 10px auto 0; }
+  @media (max-width: 520px) {
+    .topbar { padding: 12px 18px 0; }
+    .hero { padding: 0 12px; }
+    dl.keys { grid-template-columns: 1fr; gap: 2px; }
+    dl.keys dd { margin-bottom: 8px; }
+  }
+</style>
+<script>
+  (function () {
+    try {
+      if (localStorage.getItem("lm3dcdsg-theme") === "dark") document.documentElement.setAttribute("data-theme", "dark");
+    } catch (e) {}
+  })();
+</script>
+</head>
+<body id="top">
+
+<div class="topbar">
+  <a href="../">&larr; Project page</a>
+  <button class="icon-btn" data-theme-toggle aria-label="Switch to dark theme">Dark</button>
+</div>
+
+<header class="masthead">
+  <p class="venue">LM-3DCD-SG &middot; Interactive demo</p>
+  <h1 class="title">See a robot find itself in a room it has mapped before</h1>
+  <p class="lede">Nine rooms from the 3RScan validation split, step by step, in 3D in your browser.</p>
+  <p class="cta">
+    <a class="btn" href="app/">Try the demo &rarr;</a>
+    <a class="btn ghost" href="../">Read the project page</a>
+  </p>
+</header>
+
+<div class="hero">
+  <video autoplay muted loop playsinline preload="auto" poster="media/demo_poster.jpg" aria-label="Recording of the demo stepping through one room and then the caf&eacute; failure">
+    <source src="media/demo_loop.mp4" type="video/mp4">
+  </video>
+  <p>A recording of the demo: room 7 through all eight steps, then the caf&eacute;, where the method fails.</p>
+</div>
+
+<main>
+
+<section id="steps">
+  <h2>What you will see</h2>
+  <p>Each room starts with two scans of the same room taken at different times. The demo walks through how the method
+    lines them up.</p>
+  <ol class="steps">
+    <li><strong>The two visits.</strong> The map (blue) is the earlier scan; the new visit (orange) arrives in its own
+      frame, with no guess of where it is.</li>
+    <li><strong>Candidate matches.</strong> Each object of the new visit is linked to map objects of similar size,
+      height and class. Many of these links are wrong.</li>
+    <li><strong>Agreeing set.</strong> Objects that did not move keep their distances to each other, so the largest
+      set of links whose distances agree (green) is taken as the unchanged part of the room.</li>
+    <li><strong>Coarse pose.</strong> A rigid transform fitted to the centres of the agreeing objects places the new
+      visit in the map.</li>
+    <li><strong>Refined pose.</strong> ICP on the points of those objects and of the walls and floor tightens the fit.</li>
+    <li><strong>Moved objects.</strong> Under that pose, objects found at a new place are marked with red arrows.</li>
+    <li><strong>Compared with ground truth.</strong> The pose error and, for each object, whether its move was found,
+      missed or a false alarm.</li>
+    <li><strong>Ground truth vs. ours.</strong> The new visit at its true pose and at ours, side by side, with a panel
+      of the errors.</li>
+  </ol>
+</section>
+
+<section id="rooms">
+  <h2>The rooms</h2>
+  <p>Seven rooms where the method succeeds and two where it does not. Pick one from the menu at the top right of the
+    demo.</p>
+  <div class="tablewrap">
+    <table class="rooms">
+      <caption>Pose error of our method on each demo room. A pose counts as correct within 20&nbsp;cm and 20&deg;.</caption>
+      <thead><tr><th>Room</th><th class="tl">What happens</th><th>Rotation</th><th>Translation</th><th>Pose</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Couch and door moved, both found</td><td>0.9&deg;</td><td>3.5&nbsp;cm</td><td class="ok">correct</td></tr>
+        <tr><td>2</td><td>Three chairs moved and found, a table missed</td><td>0.1&deg;</td><td>6.5&nbsp;cm</td><td class="ok">correct</td></tr>
+        <tr><td>3</td><td>Large room: three chairs found, a table missed</td><td>0.5&deg;</td><td>1.0&nbsp;cm</td><td class="ok">correct</td></tr>
+        <tr><td>4</td><td>Large room: chair and stool found, a coffee table missed</td><td>0.1&deg;</td><td>0.9&nbsp;cm</td><td class="ok">correct</td></tr>
+        <tr><td>5</td><td>Bathroom: bin and door found, the toilet missed</td><td>1.2&deg;</td><td>4.6&nbsp;cm</td><td class="ok">correct</td></tr>
+        <tr><td>6</td><td>Three chairs moved, all found, one false alarm</td><td>0.3&deg;</td><td>3.1&nbsp;cm</td><td class="ok">correct</td></tr>
+        <tr><td>7</td><td>The room in the recording above</td><td>0.5&deg;</td><td>2.5&nbsp;cm</td><td class="ok">correct</td></tr>
+        <tr><td>8</td><td>Caf&eacute; with rows of identical tables: the visit is placed one table set off</td><td>4.7&deg;</td><td>2.32&nbsp;m</td><td class="bad">wrong</td></tr>
+        <tr><td>9</td><td>Symmetric living room: too few objects agree, so the method declines</td><td class="dash">&ndash;</td><td class="dash">&ndash;</td><td class="bad">none</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small">The demo runs the method again on each pair with its own random transform, so its numbers can
+    differ slightly from the tables of the report.</p>
+</section>
+
+<section id="controls">
+  <h2>Controls</h2>
+  <dl class="keys">
+    <dt>Next / previous step</dt><dd>the &#9664; &#9654; buttons, or <kbd>&larr;</kbd> <kbd>&rarr;</kbd></dd>
+    <dt>Rotate</dt><dd>drag</dd>
+    <dt>Pan</dt><dd><kbd>Shift</kbd> + drag</dd>
+    <dt>Zoom</dt><dd>scroll</dd>
+    <dt>Reset the view</dt><dd>double-click</dd>
+    <dt>Change room</dt><dd>the menu at the top right</dd>
+  </dl>
+  <p>The demo works best in a desktop browser. Each room loads 0.4&ndash;1.4&nbsp;MB of points.</p>
+  <p class="bottom-cta"><a class="btn" href="app/">Try the demo &rarr;</a></p>
+</section>
+
+<section id="data">
+  <h2>Data</h2>
+  <p>
+    The point clouds are subsampled scans from 3RScan (J. Wald, A. Avetisyan, N. Navab, F. Tombari, M. Nie&szlig;ner.
+    RIO: 3D Object Instance Re-Localization in Changing Indoor Environments. <em>ICCV</em>, 2019), used under its
+    <a href="https://github.com/WaldJohannaU/3RScan">Terms of Use</a>. The method, the evaluation and the code are on
+    the <a href="../">project page</a> and on <a href="https://github.com/PrajasW/LM-3DCD-SG">GitHub</a>.
+  </p>
+</section>
+
+</main>
+
+<footer>
+  <div>
+    <strong>LM-3DCD-SG</strong> &mdash; Lifelong Mapping &amp; 3D Change Detection on Object-Level Scene Graphs<br>
+    Ch Shreyash, Farzana S, Prajas Wadekar &middot; CS7.503 Mobile Robotics, IIIT Hyderabad
+  </div>
+  <div>
+    <a href="../">Project page</a><span class="sep">&middot;</span>
+    <a href="app/">Demo</a><span class="sep">&middot;</span>
+    <a href="https://github.com/PrajasW/LM-3DCD-SG">Code</a><span class="sep">&middot;</span>
+    <a href="../paper/final-report.pdf">Final report</a>
+  </div>
+</footer>
+
+<script src="../assets/main.js"></script>
+</body>
+</html>

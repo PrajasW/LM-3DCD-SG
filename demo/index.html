@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lifelong mapping demo</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#fff;color:#1a1a1a;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 28px}
+h1{font-size:15px;font-weight:600;margin:0}
+select{font:inherit;font-size:14px;color:inherit;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center;
+ border:1px solid #ddd;border-radius:8px;padding:7px 30px 7px 12px;appearance:none;cursor:pointer}
+select:focus,button:focus-visible{outline:2px solid #2a78d6;outline-offset:1px}
+main{flex:1;position:relative;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+canvas:active{cursor:grabbing}
+footer{padding:8px 28px 26px;text-align:center}
+nav{display:flex;align-items:center;justify-content:center;gap:18px}
+nav button{width:38px;height:38px;border-radius:50%;border:1px solid #ddd;background:#fff;font-size:15px;color:#333;cursor:pointer}
+nav button:hover:not(:disabled){border-color:#999}
+nav button:disabled{opacity:.3;cursor:default}
+#step{width:280px}
+#count{font-size:12px;color:#999}
+#title{font-weight:600}
+#text{max-width:700px;margin:10px auto 0;color:#444;min-height:4.5em}
+#legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px;margin-top:8px;font-size:12.5px;color:#777}
+#cmp{position:absolute;top:8px;right:20px;width:300px;max-height:calc(100% - 16px);overflow:auto;background:#fff;border:1px solid #e3e3e3;border-radius:12px;padding:14px 16px;box-shadow:0 2px 12px rgba(0,0,0,.06);font-size:13px;display:none}
+#cmp h3{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#888;margin:0 0 6px}
+#cmp h3:not(:first-child){margin-top:16px}
+#cmp table{width:100%;border-collapse:collapse;font-size:12.5px}#cmp td{padding:3px 2px;border-top:1px solid #f0f0f0}
+#cmp .ok{color:#2f9e55;font-weight:600}#cmp .bad{color:#d1495b;font-weight:600}
+#legend span{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+</style></head><body>
+<header>
+ <h1>Lifelong mapping and 3D change detection</h1>
+ <select id="pair" aria-label="Example"></select>
+</header>
+<main><canvas id="c"></canvas><div id="cmp" aria-live="polite"></div></main>
+<footer>
+ <nav>
+  <button id="prev" aria-label="Previous step">◀</button>
+  <div id="step"><div id="count"></div><div id="title"></div></div>
+  <button id="next" aria-label="Next step">▶</button>
+ </nav>
+ <p id="text"></p>
+ <div id="legend"></div>
+</footer>
+<script>
+const $=id=>document.getElementById(id), cv=$('c'), ctx=cv.getContext('2d');
+const I4=[[1,0,0,0],[0,1,0,0],[0,0,1,0],[0,0,0,1]];
+const C={struct:'rgba(120,120,120,.22)',obj:'rgba(42,120,214,.6)',objDim:'rgba(42,120,214,.18)',visit:'rgba(224,138,43,.5)',
+ cand:'rgba(80,80,80,.3)',stat:'#2f9e55',moved:'#d1495b',um:'#e0b500',un:'#9b5de5',rec:'#14b8a6',tp:'#d1495b',fp:'#9b5de5',fn:'#e0b500'};
+const GROUPC=['#c026d3','#0891b2','#a16207','#4f46e5'];
+const STEPS=['The two visits','Candidate matches','Agreeing set','Coarse pose','Refined pose','Moved objects','Compared with ground truth','Ground truth vs. ours'];
+let D=null, step=0, yaw=0.6, pitch=0.9, zoom=1, pan=[0,0], OFF=I4, VC=[0,0,0];
+let cur={M:I4,center:[0,0,0],scale:1}, anim=null;
+
+/* ---------- geometry ---------- */
+const T=(M,p)=>[0,1,2].map(i=>M[i][0]*p[0]+M[i][1]*p[1]+M[i][2]*p[2]+M[i][3]);
+const mean=a=>{const s=[0,0,0];a.forEach(p=>{s[0]+=p[0];s[1]+=p[1];s[2]+=p[2]});return s.map(v=>v/a.length)};
+function bbox(a){const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const p of a)for(let k=0;k<3;k++){if(p[k]<lo[k])lo[k]=p[k];if(p[k]>hi[k])hi[k]=p[k]}return[lo,hi]}
+const isIdent=M=>M.every((r,i)=>r.every((v,j)=>Math.abs(v-I4[i][j])<1e-9));
+function toQ(M){const[a,b,c]=M,t=a[0]+b[1]+c[2];let q;
+ if(t>0){const s=Math.sqrt(t+1)*2;q=[s/4,(c[1]-b[2])/s,(a[2]-c[0])/s,(b[0]-a[1])/s]}
+ else if(a[0]>b[1]&&a[0]>c[2]){const s=Math.sqrt(1+a[0]-b[1]-c[2])*2;q=[(c[1]-b[2])/s,s/4,(a[1]+b[0])/s,(a[2]+c[0])/s]}
+ else if(b[1]>c[2]){const s=Math.sqrt(1+b[1]-a[0]-c[2])*2;q=[(a[2]-c[0])/s,(a[1]+b[0])/s,s/4,(b[2]+c[1])/s]}
+ else{const s=Math.sqrt(1+c[2]-a[0]-b[1])*2;q=[(b[0]-a[1])/s,(a[2]+c[0])/s,(b[2]+c[1])/s,s/4]}
+ const n=Math.hypot(...q);return q.map(v=>v/n)}
+function slerp(a,b,t){let d=a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3];if(d<0){b=b.map(v=>-v);d=-d}
+ if(d>.9995){const q=a.map((v,i)=>v+(b[i]-v)*t),n=Math.hypot(...q);return q.map(v=>v/n)}
+ const th=Math.acos(d),s=Math.sin(th),wa=Math.sin((1-t)*th)/s,wb=Math.sin(t*th)/s;return a.map((v,i)=>wa*v+wb*b[i])}
+function fromQ([w,x,y,z]){return[[1-2*(y*y+z*z),2*(x*y-w*z),2*(x*z+w*y)],[2*(x*y+w*z),1-2*(x*x+z*z),2*(y*z-w*x)],[2*(x*z-w*y),2*(y*z+w*x),1-2*(x*x+y*y)]]}
+/* rigid interpolation about the centre of the visit, so the room glides and turns instead of swinging */
+function interp(A,B,t){const R=fromQ(slerp(toQ(A),toQ(B),t)),a=T(A,VC),b=T(B,VC),p=a.map((v,i)=>v+(b[i]-v)*t),Rc=[0,1,2].map(i=>R[i][0]*VC[0]+R[i][1]*VC[1]+R[i][2]*VC[2]);
+ return[[...R[0],p[0]-Rc[0]],[...R[1],p[1]-Rc[1]],[...R[2],p[2]-Rc[2]],[0,0,0,1]]}
+
+/* ---------- state per step ---------- */
+function targetM(s){const S=D.stages;
+ if(s<=2)return OFF;
+ if(s===3)return isIdent(S.T_centroid)?OFF:S.T_centroid;
+ if(!S.success)return OFF;
+ return s>=6&&D.T_est?D.T_est:S.T}
+function viewFor(M){const[lo,hi]=bbox(D.map_struct.concat(D.visit_struct.map(p=>T(M,p))));
+ return{center:lo.map((v,k)=>(v+hi[k])/2),scale:1/Math.max(hi[0]-lo[0],hi[1]-lo[1],1)}}
+function frame(){if(!anim)return cur;
+ const u=Math.min(1,(performance.now()-anim.t0)/800),t=u*u*(3-2*u),A=anim.A,B=anim.B;
+ const v={M:interp(A.M,B.M,t),center:A.center.map((x,k)=>x+(B.center[k]-x)*t),scale:A.scale+(B.scale-A.scale)*t};
+ if(u>=1){anim=null;cur=B;return B}return v}
+function go(s,animate=true){if(!D)return;s=Math.max(0,Math.min(STEPS.length-1,s));step=s;
+ const M=targetM(s),B={M,...viewFor(M)};
+ if(animate&&JSON.stringify(B.M)!==JSON.stringify(cur.M)){anim={A:frame(),B,t0:performance.now()}}else{anim=null;cur=B}
+ ui();draw()}
+
+/* ---------- drawing ---------- */
+function proj(p,W,H,v){const x=p[0]-v.center[0],y=p[1]-v.center[1],z=p[2]-v.center[2],cy=Math.cos(yaw),sy=Math.sin(yaw);
+ const x1=cy*x-sy*y,y1=sy*x+cy*y,y2=y1*Math.sin(pitch)+z*Math.cos(pitch),s=Math.min(W,H)*0.92*v.scale*zoom;
+ return[W/2+pan[0]+x1*s,H/2+pan[1]-y2*s]}
+function colours(){const S=D.stages,cm={},cn={};
+ if(step>=2&&step<=4){S.groups.forEach((g,k)=>g.forEach(([i,j])=>{cm[i]=cn[j]=GROUPC[k%GROUPC.length]}));S.static.forEach(([i,j])=>{cm[i]=cn[j]=C.stat})}
+ if(step===5){S.final_static.forEach(([i,j])=>{cm[i]=cn[j]=C.stat});S.recovered.forEach(([i,j])=>{cm[i]=cn[j]=C.rec});
+  S.moved.forEach(m=>{cm[m.map_id]=cn[m.new_id]=C.moved});S.unmatched_map.forEach(i=>cm[i]=C.um);S.unmatched_new.forEach(j=>cn[j]=C.un)}
+ if(step>=6)D.map_obj.forEach(o=>{const s=status(o);if(s)cm[o.id]=C[s]});
+ return[cm,cn]}
+function status(o){if(o.gt==='moved'&&o.pred==='moved')return'tp';if(o.pred==='moved')return'fp';if(o.gt==='moved')return'fn';return null}
+function draw(){const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+ if(!D)return;const v=frame(),M=v.M,S=D.stages,[cm,cn]=colours(),dim=Object.keys(cm).length>0,P=p=>proj(p,W,H,v);
+ const dots=(pts,col,r,tf)=>{ctx.fillStyle=col;for(const p of pts){const q=P(tf?T(M,p):p);ctx.fillRect(q[0]-r/2,q[1]-r/2,r,r)}};
+ const line=(a,b,col,w,arrow)=>{const A=P(a),B=P(b);ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.stroke();
+  if(arrow){const g=Math.atan2(B[1]-A[1],B[0]-A[0]);ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(B[0],B[1]);ctx.lineTo(B[0]-11*Math.cos(g-.4),B[1]-11*Math.sin(g-.4));ctx.lineTo(B[0]-11*Math.cos(g+.4),B[1]-11*Math.sin(g+.4));ctx.fill()}};
+ const label=(p,t)=>{const q=P(p);ctx.font='12px system-ui';ctx.fillStyle='#333';ctx.fillText(t,q[0]+6,q[1]-6)};
+ dots(D.map_struct,C.struct,1.5);for(const o of D.map_obj)dots(o.pts,cm[o.id]||(dim?C.objDim:C.obj),cm[o.id]?2.4:2);
+ if(step===7&&!anim){const g='rgba(47,158,85,.28)';ctx.fillStyle=g;for(const p of D.visit_struct){const q=P(T(D.T_gt,p));ctx.fillRect(q[0]-.9,q[1]-.9,1.8,1.8)}
+  for(const o of D.visit_obj)for(const p of o.pts){const q=P(T(D.T_gt,p));ctx.fillRect(q[0]-1,q[1]-1,2,2)}}
+ dots(D.visit_struct,C.struct,1.5,true);for(const o of D.visit_obj)dots(o.pts,cn[o.id]||C.visit,cn[o.id]?2.4:2,true);
+ const cmap=i=>S.cent_map[i],cnew=j=>T(M,S.cent_new[j]);
+ if(step===1)S.candidates.forEach(([i,j])=>line(cmap(i),cnew(j),C.cand,1.2));
+ if(step===2){const k=(i,j)=>i+'_'+j,keep=new Set(S.static.concat(S.groups.flat()).map(p=>k(...p)));
+  S.candidates.forEach(([i,j])=>{if(!keep.has(k(i,j)))line(cmap(i),cnew(j),'rgba(80,80,80,.1)',1)});
+  S.groups.forEach((g,n)=>g.forEach(([i,j])=>line(cmap(i),cnew(j),GROUPC[n%GROUPC.length],1.8)));
+  S.static.forEach(([i,j])=>line(cmap(i),cnew(j),C.stat,2.2))}
+ if(step===5&&!anim)S.moved.forEach(m=>{const o=D.map_obj.find(x=>x.id===m.map_id);line(cmap(m.map_id),cnew(m.new_id),C.moved,2.4,true);if(o)label(cmap(m.map_id),o.label)});
+ if(step===6&&!anim&&D.success)for(const o of D.map_obj){const s=status(o);if(!s||o.new_id==null)continue;const w=D.visit_obj.find(x=>x.id===o.new_id);if(!w)continue;
+  line(mean(o.pts),mean(w.pts.map(p=>T(D.T_gt,p))),C[s],2.4,true);label(mean(o.pts),o.label)}
+ if(anim)requestAnimationFrame(draw)}
+
+/* ---------- text ---------- */
+const n=(k,one,many)=>`${k} ${k===1?one:(many||one+'s')}`;
+function sentence(){const S=D.stages,nm=D.map_obj.length,nv=D.visit_obj.length;
+ switch(step){
+ case 0:return`The map (blue, ${nm} objects) is the earlier visit of the room; the new visit (orange, ${nv} objects) arrives in its own frame, with no initial guess of where it is.`;
+ case 1:return`Each object of the new visit is linked to map objects of similar shape, size and label, giving ${n(S.candidates.length,'candidate pair')}, ${S.candidates.length>=10?'many':'some'} of them wrong.`;
+ case 2:return`Objects that did not move keep their distances to each other, so the largest set of pairs whose distances agree (green, ${S.static.length}) is taken as the static part of the room`+
+  (S.groups.length?`; smaller agreeing groups are kept as objects that may have moved together.`:'.');
+ case 3:return isIdent(S.T_centroid)?`With ${n(S.static.length,'agreeing pair')} there is too little to fit a pose, so the new visit cannot be placed in the map.`:
+  `A rigid transform fitted to the centres of the agreeing objects places the new visit in the map.`;
+ case 4:return S.success?`ICP on the points of the static objects refines the pose until walls and furniture coincide.`:`No pose is returned, because too few objects agree.`;
+ case 5:return S.success?`Under the pose, ${n(S.moved.length,'object')} ${S.moved.length===1?'sits':'sit'} at a new place (red arrows); ${n(S.unmatched_map.length,'map object')} ${S.unmatched_map.length===1?'was':'were'} not found again and ${n(S.unmatched_new.length,'object')} of the new visit ${S.unmatched_new.length===1?'is':'are'} new.`:
+  `Without a pose, moved objects cannot be told apart from static ones.`;
+ case 6:{const g={tp:0,fp:0,fn:0};D.map_obj.forEach(o=>{const s=status(o);if(s)g[s]++});const room=D.note.replace(/^Failure:\s*/,'');
+  if(!S.success)return`In this ${room}, too few objects agree to return a pose, so relocalization fails.`;
+  const err=`${D.rre.toFixed(1)}° and ${D.rte<1?(D.rte*100).toFixed(0)+' cm':D.rte.toFixed(2)+' m'}`;
+  if(!D.success)return`The pose is off by ${err}, so relocalization fails: in a ${room}, a wrong match can still agree with itself.`;
+  return`The pose is within ${err} of the ground truth; of the ${g.tp+g.fn} objects that truly moved, ${g.tp} ${g.tp===1?'is':'are'} found, with ${n(g.fp,'false alarm')}.`}
+ case 7:{const c=conf();
+  const pose=!S.success?'No pose was returned, so the new visit (green) is shown only where it truly belongs':`Green is the new visit at its true pose, orange where we placed it: ${D.success?'they coincide':'they do not coincide'} (${errTxt()})`;
+  return`${pose}. Of ${n(c.tp+c.fn,'object')} that truly moved, we found ${c.tp}, with ${n(c.fp,'false alarm')}.`}}}
+function errTxt(){return`${D.rre.toFixed(1)}°, ${D.rte<1?(D.rte*100).toFixed(0)+' cm':D.rte.toFixed(2)+' m'}`}
+function conf(){const c={tp:0,fn:0,fp:0,tn:0,rows:[]};
+ for(const o of D.map_obj){if(o.gt==null)continue;const m=o.gt==='moved',f=o.pred==='moved';
+  c[m?(f?'tp':'fn'):(f?'fp':'tn')]++;if(m||f)c.rows.push({label:o.label,truth:m?'moved':o.gt,ours:f?'moved':(o.pred==='static'?'static':'not matched'),ok:m===f})}
+ c.rows.sort((a,b)=>a.ok-b.ok||a.label.localeCompare(b.label));return c}
+function bar(label,val,lim,unit,fmt){const W=268,x0=0,bw=200,cap=3*lim,ok=val<=lim,w=Math.min(val,cap)/cap*bw,lx=lim/cap*bw,col=ok?'#2f9e55':'#d1495b';
+ return`<svg width="${W}" height="38" role="img" aria-label="${label} ${fmt(val)}, limit ${lim} ${unit}">
+ <text x="0" y="11" font-size="12" fill="#444">${label}</text><text x="${W}" y="11" font-size="12" text-anchor="end" fill="${col}" font-weight="600">${fmt(val)} ${ok?'✓':'✗'}</text>
+ <rect x="${x0}" y="18" width="${bw}" height="12" rx="3" fill="#f2f2f2"/><rect x="${x0}" y="18" width="${Math.max(w,2)}" height="12" rx="3" fill="${col}"/>
+ ${val>cap?`<text x="${bw+4}" y="29" font-size="13" fill="${col}">›</text>`:''}
+ <line x1="${lx}" x2="${lx}" y1="15" y2="33" stroke="#333" stroke-dasharray="2 2"/><text x="${lx+3}" y="37" font-size="9.5" fill="#888">limit ${lim} ${unit}</text></svg>`}
+function cmp(){const S=D.stages,c=conf(),el=$('cmp');let h='<h3>Pose: our error vs. the limit</h3>';
+ if(!S.success)h+='<p style="margin:2px 0;color:#d1495b;font-weight:600">No pose returned</p><p style="margin:0;color:#666">Too few objects agree, so the method declines.</p>';
+ else h+=bar('Rotation error',D.rre,20,'°',v=>v.toFixed(1)+'°')+bar('Translation error',D.rte*100,20,'cm',v=>v<100?v.toFixed(0)+' cm':(v/100).toFixed(2)+' m')+
+  `<p style="margin:4px 0 0" class="${D.success?'ok':'bad'}">${D.success?'Relocalized (within 20 cm and 20°)':'Not relocalized'}</p>`;
+ h+='<h3>Moved objects: truth vs. ours</h3>';
+ const cell=(v,lab,bg)=>`<td style="background:${bg};text-align:center;padding:8px 4px;border:2px solid #fff;border-radius:6px"><div style="font-size:20px;font-weight:600">${v}</div><div style="font-size:11px;color:#555">${lab}</div></td>`;
+ h+=`<table style="table-layout:fixed"><tr><td style="border:0"></td><td style="border:0;text-align:center;color:#888;font-size:11px">we flagged moved</td><td style="border:0;text-align:center;color:#888;font-size:11px">we did not</td></tr>
+ <tr><td style="border:0;color:#888;font-size:11px">truly moved</td>${cell(c.tp,'found','rgba(209,73,91,.16)')}${cell(c.fn,'missed','rgba(224,181,0,.2)')}</tr>
+ <tr><td style="border:0;color:#888;font-size:11px">did not move</td>${cell(c.fp,'false alarm','rgba(155,93,229,.16)')}${cell(c.tn,'correctly not flagged','#f4f4f4')}</tr></table>`;
+ h+=`<p style="margin:6px 0 0;color:#444">Found <b>${c.tp}</b> of <b>${c.tp+c.fn}</b> moved objects, <b>${c.fp}</b> false alarm${c.fp===1?'':'s'}.</p>`;
+ if(c.rows.length){h+='<h3>Object by object</h3><table><tr style="color:#888;font-size:11px"><td style="border:0">object</td><td style="border:0">truth</td><td style="border:0">ours</td><td style="border:0"></td></tr>'+
+  c.rows.map(r=>`<tr><td>${r.label}</td><td>${r.truth}</td><td>${r.ours}</td><td class="${r.ok?'ok':'bad'}">${r.ok?'✓':'✗'}</td></tr>`).join('')+'</table>'}
+ el.innerHTML=h}
+const L=(c,t)=>`<div><span style="background:${c}"></span>${t}</div>`;
+function legend(){const S=D.stages;const MAP='#2a78d6',VIS='#e08a2b';let h=L(MAP,'map')+L(VIS,'new visit');
+ if(step===2||step===3||step===4){h=L(C.stat,'static objects')+(S.groups.length?L(GROUPC[0],'moved together?'):'')+L(VIS,'new visit')}
+ if(step===5&&S.success)h=L(C.stat,'static')+(S.recovered.length?L(C.rec,'static, found after the pose'):'')+L(C.moved,'moved')+L(C.um,'not found again')+L(C.un,'new');
+ if(step===7)h=L('rgba(47,158,85,.7)','new visit, true pose')+(S.success?L(VIS,'new visit, our pose'):'')+L(C.tp,'moved, found')+L(C.fp,'false alarm')+L(C.fn,'moved, missed');
+ if(step===6&&S.success)h=L(MAP,'map')+L(VIS,'new visit')+L(C.tp,'moved, found')+L(C.fp,'false alarm')+L(C.fn,'moved, missed')+(D.success?'<div>arrows: true motion</div>':'');
+ $('legend').innerHTML=h}
+function ui(){$('count').textContent=`Step ${step+1} of ${STEPS.length}`;$('title').textContent=STEPS[step];$('text').textContent=sentence();legend();
+ $('cmp').style.display=step===7?'block':'none';if(step===7)cmp();
+ $('prev').disabled=step===0;$('next').disabled=step===STEPS.length-1}
+
+/* ---------- loading & input ---------- */
+async function load(f){D=JSON.parse((await (await fetch('data/'+f)).text()).replace(/\bNaN\b/g,'null'));
+ const[ml,mh]=bbox(D.map_struct),[vl,vh]=bbox(D.visit_struct);VC=mean(D.visit_struct);
+ OFF=[[1,0,0,mh[0]+1-vl[0]],[0,1,0,(ml[1]+mh[1]-vl[1]-vh[1])/2],[0,0,1,ml[2]-vl[2]],[0,0,0,1]];
+ zoom=1;pan=[0,0];go(step,false)}
+fetch('data/index.json').then(r=>r.json()).then(ix=>{ix.forEach((p,i)=>{const o=document.createElement('option');o.value=p.file;o.textContent=`Room ${i+1} · ${p.note}`;$('pair').appendChild(o)});load(ix[0].file)});
+$('pair').onchange=e=>{load(e.target.value);e.target.blur()};
+$('prev').onclick=()=>go(step-1);$('next').onclick=()=>go(step+1);
+onkeydown=e=>{if(e.target.tagName==='SELECT')return;if(e.key==='ArrowRight')go(step+1);if(e.key==='ArrowLeft')go(step-1)};
+let drag=null;cv.onmousedown=e=>drag=[e.clientX,e.clientY,e.shiftKey];onmouseup=()=>drag=null;
+onmousemove=e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];if(drag[2]){pan[0]+=dx;pan[1]+=dy}else{yaw+=dx*.01;pitch=Math.max(0,Math.min(Math.PI/2,pitch+dy*.01))}drag[0]=e.clientX;drag[1]=e.clientY;if(!anim)draw()};
+cv.onwheel=e=>{e.preventDefault();zoom*=Math.exp(-e.deltaY*.001);if(!anim)draw()};
+cv.ondblclick=()=>{yaw=0.6;pitch=0.9;zoom=1;pan=[0,0];if(!anim)draw()};
+onresize=()=>{if(!anim)draw()};
+</script></body></html>

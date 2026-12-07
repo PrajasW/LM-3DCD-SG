@@ -1,5 +1,5 @@
 /* Project page for LM-3DCD-SG, in the usual academic-paper-website idiom:
-   centred title block, full-width teaser, one narrow column of justified text,
+   centred title block, one reading column shared by text, figures and tables,
    numbered sections, booktabs tables, numbered figures and equations.
    Light by default; the toggle in the utility bar switches to dark. */
 
@@ -21,8 +21,8 @@
   --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --wide: 1000px;    /* figures, tables, header */
-  --measure: 700px;  /* running text */
+  --wide: 1000px;    /* header and the teaser figure */
+  --measure: 760px;  /* the reading column: text, figures, tables, captions */
 }
 
 :root[data-theme="dark"] {
@@ -67,7 +67,7 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
   text-align: center;
 }
 
-.venue {
+.masthead .venue {
   font-family: var(--sans);
   font-size: 12.5px;
   font-weight: 500;
@@ -178,11 +178,13 @@ section { border-top: 1px solid var(--rule); padding: 46px 0 10px; }
 section:first-of-type { border-top: 0; }
 
 section > h2 {
-  text-align: center;
+  max-width: var(--measure);
+  margin-left: auto; margin-right: auto;
+  text-align: left;
   font-size: 1.52rem;
   font-weight: 700;
   letter-spacing: -.01em;
-  margin: 0 0 28px;
+  margin-top: 0; margin-bottom: 22px;
 }
 section > h2 .n { margin-right: .55em; }
 section > h2 .n::after { content: ""; }
@@ -207,11 +209,11 @@ h4 {
 
 /* running text: a single justified column */
 p, ul, ol { max-width: var(--measure); margin-left: auto; margin-right: auto; }
-p { margin-top: 0; margin-bottom: 15px; text-align: justify; hyphens: auto; }
+p { margin-top: 0; margin-bottom: 16px; text-align: left; hyphens: auto; }
 li > p { max-width: none; }
 
 ul, ol { padding-left: 1.5em; margin-bottom: 16px; }
-li { margin: 5px 0; text-align: justify; hyphens: auto; }
+li { margin: 6px 0; text-align: left; hyphens: auto; }
 ol.roman { list-style: lower-roman; }
 ol.roman > li::marker { color: var(--muted); }
 
@@ -221,18 +223,19 @@ strong, b { font-weight: 600; }
 
 /* --------------------------------------------------------------- figures */
 
-figure { margin: 32px auto; max-width: var(--wide); }
-figure img { display: block; width: 100%; height: auto; background: #fff; }
+figure { margin: 34px auto; max-width: var(--measure); }
+figure img { display: block; width: 100%; height: auto; margin: 0 auto; background: #fff; }
 :root[data-theme="dark"] figure img { padding: 10px; border-radius: 8px; }
 
-figure.narrow { max-width: 620px; }
+figure.wide { max-width: var(--wide); }       /* the pipeline figure: its labels need the width */
+figure.narrow img { max-width: 520px; }       /* small plots stay near their own size; the caption keeps the column */
 
 figcaption {
   font-family: var(--sans);
   font-size: 13.5px;
   line-height: 1.62;
   color: var(--muted);
-  max-width: 700px;
+  max-width: var(--measure);
   margin: 12px auto 0;
   text-align: left;
   hyphens: auto;
@@ -241,7 +244,7 @@ figcaption .fignum { color: var(--fg); font-weight: 600; }
 
 /* ---------------------------------------------------------------- tables */
 
-.tablewrap { overflow-x: auto; margin: 26px auto 18px; max-width: var(--wide); }
+.tablewrap { overflow-x: auto; margin: 30px auto 24px; max-width: var(--measure); }
 
 table {
   width: 100%;
@@ -268,7 +271,19 @@ thead th {
   font-weight: 600;
   color: var(--fg);
   border-bottom: 1px solid var(--rule-strong);
+  white-space: normal;        /* long headers wrap instead of widening the table */
+  vertical-align: bottom;
+  line-height: 1.3;
 }
+tbody tr + tr td { border-top: 1px solid var(--rule); }
+
+/* wide result tables: smaller type and padding so 11 columns fit the column */
+table.compact { font-size: 12.5px; }
+table.compact th, table.compact td { padding: 6px 6px; }
+table.compact th:first-child, table.compact td:first-child { padding-left: 2px; }
+
+/* yes/no tables: centre the marks */
+table.checks th:not(:first-child), table.checks td:not(:first-child) { text-align: center; }
 thead th.tl, tbody td.tl { text-align: left; white-space: normal; }
 
 tbody tr.ours td { background: var(--ours); }
@@ -282,8 +297,32 @@ table.failures td:nth-child(2) { text-align: left; white-space: normal; }
 
 /* ------------------------------------------------------------- equations */
 
-.eq { max-width: var(--measure); margin: 20px auto; overflow-x: auto; }
+.eq { max-width: var(--measure); margin: 20px auto; overflow-x: auto; overflow-y: hidden; }
+mjx-container { max-width: 100%; }
 .eq mjx-container[display="true"] { margin: 0.4em 0 !important; }
+
+/* ------------------------------------------------------------------ demo */
+
+.demo-teaser video {
+  display: block; width: 100%; height: auto;
+  border: 1px solid var(--rule); border-radius: 10px;
+  background: #fff;
+}
+.cta {
+  display: flex; flex-wrap: wrap; gap: 10px;
+  margin-top: -8px;
+}
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-family: var(--sans); font-size: 15px; font-weight: 600;
+  color: #fff; background: var(--accent);
+  border: 1px solid var(--accent); border-radius: 999px;
+  padding: 9px 20px;
+}
+:root[data-theme="dark"] .btn:not(.ghost) { color: #0d1117; }
+.btn:hover { text-decoration: none; filter: brightness(1.12); }
+.btn.ghost { color: var(--accent); background: transparent; }
+.btn.ghost:hover { background: var(--accent-soft); filter: none; }
 
 /* ---------------------------------------------------------------- blocks */
 
@@ -383,7 +422,9 @@ footer .sep { margin: 0 9px; color: var(--rule); }
   h1.title { max-width: none; }
   .resources { gap: 7px; }
   .resources a { font-size: 13px; padding: 6px 13px; }
-  .toc { justify-content: flex-start; }
+  .toc { justify-content: center; gap: 2px 12px; }
+  .tablewrap { margin-left: -18px; margin-right: -18px; padding: 0 18px; }   /* scroll edge to edge on phones */
+  figure.wide { margin-left: -10px; margin-right: -10px; }
 }
 
 /* ----------------------------------------------------------------- print */

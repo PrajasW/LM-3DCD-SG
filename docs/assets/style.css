@@ -74,7 +74,7 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
   letter-spacing: .13em;
   text-transform: uppercase;
   color: var(--muted);
-  margin: 0 0 26px;
+  margin: 0 auto 26px;
 }
 
 h1.title {
@@ -102,7 +102,7 @@ h1.title {
 }
 .affiliation sup { font-size: .72em; margin-right: 2px; }
 /* the running-text rule left-aligns every p; the title block stays centred */
-.masthead p { text-align: center; margin-left: auto; margin-right: auto; }
+.masthead p { text-align: center; margin-left: auto !important; margin-right: auto !important; }
 
 /* resource buttons */
 .resources {

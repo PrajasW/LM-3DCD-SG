@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap">
-<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/style.css?v=3">
 
 <script>
   /* Restore the saved theme before first paint. The page is light unless asked otherwise. */
@@ -66,10 +66,10 @@
   <h1 class="title">Lifelong Mapping &amp; 3D Change Detection on Object-Level Scene Graphs</h1>
 
   <p class="authors">
-    Ch Shreyash<sup>1</sup>, Farzana S<sup>1</sup>, Prajas Wadekar<sup>1</sup>
+    Ch Shreyash, Farzana S, Prajas Wadekar
   </p>
   <p class="affiliation">
-    <sup>1</sup>International Institute of Information Technology, Hyderabad
+    International Institute of Information Technology, Hyderabad
   </p>
 
   <div class="resources">
@@ -104,17 +104,6 @@
 </header>
 
 <main>
-
-<figure class="wide">
-  <img src="img/pipeline_reloc.png" alt="Pipeline: both scans are segmented into objects and turned into scene graphs; candidate matches are proposed; the largest pairwise-consistent set is kept; the pose is estimated from it, or the method declines.">
-  <figcaption>
-    <span class="fignum">Figure 1:</span>
-    Processing one visit. Both scans are segmented into objects (annotated, or predicted by an encoder and a grouping
-    step) and turned into graphs. Candidate matches are filtered to the largest distance-consistent set, which gives the
-    pose, or the method declines when that set is too weak.
-  </figcaption>
-</figure>
-
 <!-- ==================================================== ABSTRACT -->
 <section id="abstract">
   <h2>Abstract</h2>
@@ -266,6 +255,16 @@
     largest consistent set, and the pose. The first two stages turn each scan into a graph of objects, and the last
     three recover the pose from the objects that did not move.
   </p>
+
+  <figure class="wide">
+    <img src="img/pipeline_reloc.png" alt="Pipeline: both scans are segmented into objects and turned into scene graphs; candidate matches are proposed; the largest pairwise-consistent set is kept; the pose is estimated from it, or the method declines.">
+    <figcaption>
+      <span class="fignum">Figure 1:</span>
+      Processing one visit. Both scans are segmented into objects (annotated, or predicted by an encoder and a grouping
+      step) and turned into graphs. Candidate matches are filtered to the largest distance-consistent set, which gives the
+      pose, or the method declines when that set is too weak.
+    </figcaption>
+  </figure>
 
   <h3>3.1&ensp;Object segmentation</h3>
   <p>
